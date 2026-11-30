@@ -58,18 +58,18 @@ namespace FloatLeaf
             return result;
         }
 
-        internal string Describe(Hit hit, bool later)
+        internal string Describe(Hit hit, bool later, bool expanded = false)
         {
             EpubChapter section = book.Chapters[hit.Chapter];
             string text = section.Paragraphs[hit.Paragraph];
             int visibleEnd = !later && hit.Chapter == chapter && hit.Paragraph == paragraph
                 ? Math.Min(text.Length, offset) : text.Length;
-            int left = Math.Max(0, hit.Offset - 26);
-            int right = Math.Min(visibleEnd, hit.Offset + Math.Min(hit.Length, 80) + 34);
+            int left = Math.Max(0, hit.Offset - (expanded ? 64 : 26));
+            int right = Math.Min(visibleEnd, hit.Offset + Math.Min(hit.Length, 80) + (expanded ? 96 : 34));
             if (left > 0 && Char.IsLowSurrogate(text[left])) left--;
             if (right < visibleEnd && right > 0 && Char.IsHighSurrogate(text[right - 1])) right++;
             string extract = (left > 0 ? "…" : "") + text.Substring(left, right - left) + (right < visibleEnd ? "…" : "");
-            return section.Title + "  ·  " + extract;
+            return section.Title + (expanded ? "\n" : "  ·  ") + extract;
         }
     }
 }

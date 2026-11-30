@@ -33,7 +33,7 @@ namespace FloatLeaf
             private readonly List<ReaderSearch.Hit> hits = new List<ReaderSearch.Hit>();
             private readonly List<Button> resultButtons = new List<Button>();
             private Button more;
-            private int confirmed = -1;
+            private int previewIndex = -1;
             private bool showFuture, complete;
             private CancellationTokenSource pending;
 
@@ -72,7 +72,7 @@ namespace FloatLeaf
                 AddSwitch(spoiler, ReaderText.Get("默认显示后文", "Show later excerpts by default"), showFuture, delegate(bool show) {
                     this.showFuture = show;
                     setShowFuture(show);
-                    confirmed = -1;
+                    previewIndex = -1;
                     for (int i = 0; i < hits.Count; i++) PaintResult(i);
                 });
                 controls.Children.Add(spoiler);
@@ -98,7 +98,7 @@ namespace FloatLeaf
                     });
                     if (!complete) Restart(0);
                 };
-                Root.Unloaded += delegate { Cancel(); Disarm(); };
+                Root.Unloaded += delegate { Cancel(); ClosePreview(); };
             }
 
             private void SetDirection(bool later)
@@ -117,7 +117,7 @@ namespace FloatLeaf
             private void Restart(int delay)
             {
                 Cancel();
-                confirmed = -1;
+                previewIndex = -1;
                 complete = false;
                 hits.Clear();
                 rows.Children.Clear();
@@ -176,13 +176,13 @@ namespace FloatLeaf
                 button.Margin = new Thickness(0, 0, 2, 3);
                 button.Content = new TextBlock { TextWrapping = TextWrapping.Wrap };
                 button.Click += delegate {
-                    if (search.Later && !showFuture && confirmed != index) {
-                        Disarm();
-                        confirmed = index;
+                    if (search.Later && previewIndex != index) {
+                        ClosePreview();
+                        previewIndex = index;
                         PaintResult(index);
                         return;
                     }
-                    Disarm();
+                    ClosePreview();
                     navigate(hit.Chapter, hit.Paragraph, hit.Offset, hit.Length);
                 };
                 rows.Children.Add(button);
@@ -190,20 +190,23 @@ namespace FloatLeaf
                 PaintResult(index);
             }
 
-            private void Disarm()
+            private void ClosePreview()
             {
-                if (confirmed < 0) return;
-                int previous = confirmed;
-                confirmed = -1;
+                if (previewIndex < 0) return;
+                int previous = previewIndex;
+                previewIndex = -1;
                 PaintResult(previous);
             }
 
             private void PaintResult(int index)
             {
                 string label;
-                if (search.Later && !showFuture) {
+                if (index == previewIndex) {
+                    label = search.Describe(hits[index], later: true, expanded: true) + "\n" +
+                        ReaderText.Get("再点一次跳转到原文", "Click again to go to the passage");
+                } else if (search.Later && !showFuture) {
                     label = String.Format(ReaderText.Get("后文结果 {0}", "Later match {0}"), index + 1) + "  ·  " +
-                        (confirmed == index ? ReaderText.Get("再次点击查看", "Click again to open") : ReaderText.Get("点击确认查看", "Click to confirm"));
+                        ReaderText.Get("点击预览", "Click to preview");
                 } else label = search.Describe(hits[index], search.Later);
                 var button = resultButtons[index];
                 ((TextBlock)button.Content).Text = label;
