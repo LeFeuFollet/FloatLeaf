@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Windows;
 
+[assembly: System.Reflection.AssemblyVersion("1.0.1.0")]
+
 namespace FloatLeaf
 {
     internal static class App
