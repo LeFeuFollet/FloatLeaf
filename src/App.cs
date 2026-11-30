@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows;
 
-[assembly: System.Reflection.AssemblyVersion("1.0.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.0.2.0")]
 
 namespace FloatLeaf
 {
@@ -23,22 +23,25 @@ namespace FloatLeaf
 
         internal static EpubBook Sample()
         {
-            return new EpubBook("窗边手记", new List<EpubChapter> {
-                new EpubChapter("雨停在窗边", new List<string> {
-                    "雨停的时候，我还在读上一段的最后一句。水珠从窗框的拐角落下，敲在楼下的铁皮信箱上。隔了几秒，又是一声。",
-                    "对面阳台有人把椅子搬了出来。他用袖口擦了擦椅面，却没有坐下，只把一盆薄荷放了上去。它大概已经等了一整个上午的太阳。",
-                    "我把书往窗边移了半寸。纸上那块斜斜的亮光，也刚好落到了下一行。"
-                }),
-                new EpubChapter("旧车票", new List<string> {
-                    "书翻到一半，有张旧车票滑了出来。蓝色的油墨已经淡了，背面还留着我用铅笔画的一个小圈。",
-                    "我想了好一会儿，才记起那个下午。靠窗的座位有点晒，邻座的小孩一路数桥。数到第七座，他睡着了。",
-                    "我把车票夹回原处。下一次翻到这里，也许还能想起第八座桥的样子。"
-                }),
-                new EpubChapter("夜里的灯", new List<string> {
-                    "夜里十一点，街角的修鞋铺还亮着灯。师傅低着头，把最后一根线慢慢收紧。他抬起鞋底，在手心里轻轻拍了两下。",
-                    "我在路口停了一会儿，看见他摘下眼镜，把灯绳一拉。那扇小窗暗下去，路边的梧桐倒显得比刚才更亮了。"
-                })
+            const string quote = "“那些靠电运转的东西，也有自己的生命。”";
+            const string marker = "[1]";
+            var excerpt = new EpubChapter("小说摘句", new List<string> {
+                quote + marker,
+                "The electric things have their lives, too.",
+                "菲利普·K. 迪克 著　｜　浮页试译"
             });
+            excerpt.SetNotes(0, new List<EpubNote> {
+                new EpubNote {
+                    Start = quote.Length, Length = marker.Length,
+                    Text = "里克刚得知自己带回来的蟾蜍是电动的。他称它们为 things（东西），却也用了 lives（生命）这个词。"
+                }
+            });
+
+            var readingNote = new EpubChapter("浮页读书札记", new List<string> {
+                "句尾的 too 很轻。把它从英文里遮住，再读一次，留意中文里那个“也”字。",
+                "书名问的是电子羊会不会做梦。到了这句话，里克谈的已经是生命。"
+            });
+            return new EpubBook("仿生人会梦见电子羊吗？", new List<EpubChapter> { excerpt, readingNote });
         }
     }
 }
