@@ -33,6 +33,7 @@ namespace FloatLeaf
             RowDefinitions.Add(new RowDefinition());
             RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             heading.Margin = new Thickness(3, 1, 0, 5);
+            heading.SetResourceReference(TextBlock.ForegroundProperty, "PanelInk");
             Children.Add(heading);
 
             titleStyle = (Style)XamlReader.Parse(TitleStyle);
@@ -41,17 +42,21 @@ namespace FloatLeaf
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false
             };
             AutomationProperties.SetAutomationId(list, "ShelfBooks");
+            list.SetResourceReference(StyleProperty, "PanelScroll");
             SetRow(list, 1);
             Children.Add(list);
 
             hint.Margin = new Thickness(3, 2, 2, 2);
             hint.TextWrapping = TextWrapping.Wrap;
             hint.IsHitTestVisible = false;
+            hint.SetResourceReference(TextBlock.ForegroundProperty, "PanelMuted");
             SetRow(hint, 1);
             Children.Add(hint);
             var actions = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
             openFile = ReaderStyle.Tool("WelcomeOpenButton", "open", "", "", open);
             openSample = ReaderStyle.Tool("SampleButton", "book", "", "", sample);
+            openFile.SetResourceReference(Control.ForegroundProperty, "PanelMuted");
+            openSample.SetResourceReference(Control.ForegroundProperty, "PanelMuted");
             openFile.Margin = new Thickness(0, 0, 7, 0);
             actions.Children.Add(openFile);
             actions.Children.Add(openSample);
@@ -88,23 +93,18 @@ namespace FloatLeaf
                 string label = repeatedTitles.Contains(book.Title) ? book.Title + "  ·  " + Path.GetFileName(book.Path) : book.Title;
                 var text = ReaderStyle.Label(label, 14, FontWeights.Normal);
                 var button = new Button { Content = text, Style = titleStyle, ToolTip = book.Title + "\n" + Path.GetFileName(book.Path) };
-                button.SetResourceReference(Control.ForegroundProperty, "ShelfInk");
+                button.SetResourceReference(Control.ForegroundProperty, "PanelInk");
                 AutomationProperties.SetName(button, label);
                 button.Click += delegate { openBook(book.Path); };
                 titles.Children.Add(button);
             }
         }
 
-        internal void Apply(double textOpacity, Color ink)
+        internal void ApplyLanguage()
         {
             heading.Text = ReaderText.Get("书架", "Bookshelf");
             SetAction(openFile, ReaderText.Get("导入 EPUB", "Import EPUB"));
             SetAction(openSample, ReaderText.Get("内置试读", "Read sample"));
-            Resources["ShelfInk"] = ReaderStyle.Brush(ink, 1);
-            Resources["ShelfHover"] = ReaderStyle.Brush(ink, .12);
-            heading.Foreground = (Brush)Resources["ShelfInk"];
-            hint.Foreground = openFile.Foreground = openSample.Foreground = ReaderStyle.Brush(ink, .82);
-            Opacity = textOpacity;
             UpdateHint();
         }
 
@@ -134,8 +134,8 @@ namespace FloatLeaf
         <ContentPresenter VerticalAlignment='Center'/>
       </Border>
       <ControlTemplate.Triggers>
-        <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='surface' Property='Background' Value='{DynamicResource ShelfHover}'/></Trigger>
-        <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='surface' Property='Background' Value='{DynamicResource ShelfHover}'/></Trigger>
+        <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='surface' Property='Background' Value='{DynamicResource PanelHover}'/></Trigger>
+        <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='surface' Property='BorderBrush' Value='{DynamicResource PanelTrack}'/><Setter TargetName='surface' Property='BorderThickness' Value='1'/></Trigger>
       </ControlTemplate.Triggers>
     </ControlTemplate>
   </Setter.Value></Setter>

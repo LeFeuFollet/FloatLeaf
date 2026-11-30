@@ -13,6 +13,8 @@ namespace FloatLeaf
 {
     internal static partial class ReaderPanels
     {
+        internal static readonly ResourceDictionary SharedStyles = (ResourceDictionary)XamlReader.Parse(Styles);
+
         public static FrameworkElement Appearance(ReaderStore prefs, Action changed, Action close, string shortcut = null)
         {
             DockPanel page = Page(ReaderText.Get("阅读设置", "Reading settings"), close);
@@ -40,10 +42,11 @@ namespace FloatLeaf
             var fontButton = ActionButton(page, "", "FontMenu");
             var fontButtonRow = new DockPanel { LastChildFill = true };
             var chevron = new System.Windows.Shapes.Path {
-                Data = Geometry.Parse("M 1,2 L 5,6 L 9,2"), Stroke = Brushes.Gainsboro,
+                Data = Geometry.Parse("M 1,2 L 5,6 L 9,2"),
                 StrokeThickness = 1.2, Width = 10, Height = 8, VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(7, 0, 0, 0)
             };
+            chevron.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "PanelInk");
             DockPanel.SetDock(chevron, Dock.Right);
             fontButtonRow.Children.Add(chevron);
             var fontSummary = Label("", 12, "PanelInk");
@@ -52,7 +55,7 @@ namespace FloatLeaf
             fontButton.Content = fontButtonRow;
             settings.Children.Add(fontButton);
 
-            var sample = Label("读书人的事，能叫摸鱼吗", 17, "PanelInk");
+            var sample = Label("读书人的事，能叫摸鱼吗", prefs.FontSize, "PanelInk");
             sample.HorizontalAlignment = HorizontalAlignment.Center;
             sample.TextWrapping = TextWrapping.Wrap;
             sample.TextAlignment = TextAlignment.Center;
@@ -62,25 +65,17 @@ namespace FloatLeaf
             };
             sampleFrame.SetResourceReference(Border.BorderBrushProperty, "PanelEdge");
             settings.Children.Add(sampleFrame);
-            Action updateSample = delegate {
-                sample.FontSize = prefs.FontSize;
-                sample.Opacity = prefs.TextOpacity;
-                sample.Foreground = new SolidColorBrush(prefs.InkColor);
-                sampleFrame.Background = new SolidColorBrush(prefs.PaperColor) { Opacity = prefs.BackOpacity };
-            };
             Action updateFonts = delegate {
                 sample.FontFamily = ReaderFonts.Resolve(prefs.ChineseFontId, prefs.EnglishFontId);
                 fontSummary.Text = FontName(true, prefs.ChineseFontId) + "  /  " + FontName(false, prefs.EnglishFontId);
                 AutomationProperties.SetName(fontButton, ReaderText.Get("阅读字体", "Reading fonts") + " · " + fontSummary.Text);
             };
-            Action apply = delegate { updateSample(); changed(); };
             Action<bool, string> selectFont = delegate(bool chinese, string id) {
                 if (chinese) prefs.ChineseFontId = id;
                 else prefs.EnglishFontId = id;
                 updateFonts();
                 changed();
             };
-            updateSample();
             updateFonts();
             fontButton.Click += delegate {
                 var menu = Dropdown(page, fontButton);
@@ -121,17 +116,17 @@ namespace FloatLeaf
             };
 
             AddColor(settings, page, ReaderText.Get("背景颜色", "Background color"), "Paper", prefs.PaperColor,
-                delegate(Color value) { prefs.PaperColor = value; apply(); });
+                delegate(Color value) { prefs.PaperColor = value; changed(); });
             AddColor(settings, page, ReaderText.Get("字体颜色", "Text color"), "Ink", prefs.InkColor,
-                delegate(Color value) { prefs.InkColor = value; apply(); });
+                delegate(Color value) { prefs.InkColor = value; changed(); });
             AddSlider(settings, ReaderText.Get("字号", "Font size"), 12, 40, prefs.FontSize, "", delegate(double val) {
-                prefs.FontSize = val; apply();
+                sample.FontSize = prefs.FontSize = val; changed();
             });
             AddSlider(settings, ReaderText.Get("背景不透明度", "Background opacity"), 0, 100, prefs.BackOpacity * 100, "%", delegate(double val) {
-                prefs.BackOpacity = val / 100; apply();
+                prefs.BackOpacity = val / 100; changed();
             });
             AddSlider(settings, ReaderText.Get("文字不透明度", "Text opacity"), 0, 100, prefs.TextOpacity * 100, "%", delegate(double val) {
-                prefs.TextOpacity = val / 100; apply();
+                prefs.TextOpacity = val / 100; changed();
             });
 
             var modeLabel = Label(ReaderText.Get("翻页模式", "Page turns"), 12, "PanelInk");
@@ -192,16 +187,18 @@ namespace FloatLeaf
 
         private static ContextMenu Dropdown(FrameworkElement page, Button target)
         {
-            return new ContextMenu {
+            var menu = new ContextMenu {
                 PlacementTarget = target, Placement = PlacementMode.Bottom, VerticalOffset = 3,
                 Style = (Style)page.FindResource("FontDropdown"),
-                FontFamily = ReaderStyle.Interface
+                FontFamily = ReaderStyle.Interface, Background = ReaderStyle.InputSurface
             };
+            ReaderStyle.SharePalette(menu, page);
+            return menu;
         }
 
         private static MenuItem MenuEntry(FrameworkElement page, string label, string id)
         {
-            var item = new MenuItem { Header = label, Style = (Style)page.FindResource("FontEntry") };
+            var item = new MenuItem { Header = label, Style = (Style)page.FindResource("FontEntry"), Background = ReaderStyle.InputSurface };
             AutomationProperties.SetAutomationId(item, id);
             return item;
         }
@@ -212,11 +209,13 @@ namespace FloatLeaf
             var eye = ActionButton(page, "", "Sample" + id);
             eye.ToolTip = ReaderText.Get("从屏幕吸取颜色", "Pick a color from the screen");
             AutomationProperties.SetName(eye, caption + " · " + eye.ToolTip);
-            eye.Content = new System.Windows.Shapes.Path {
+            var eyedropper = new System.Windows.Shapes.Path {
                 Data = Geometry.Parse("M 4,12 L 11,5 L 14,8 L 7,15 L 3,16 Z M 9,4 L 15,10 M 12,5 L 14,3 Q 16,1 17,3 Q 18,4 16,6 L 15,7"),
-                Width = 15, Height = 15, Stretch = Stretch.Uniform, Stroke = Brushes.Gainsboro,
+                Width = 15, Height = 15, Stretch = Stretch.Uniform,
                 StrokeThickness = 1.4, StrokeLineJoin = PenLineJoin.Round, StrokeEndLineCap = PenLineCap.Round
             };
+            eyedropper.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "PanelInk");
+            eye.Content = eyedropper;
             eye.Margin = new Thickness(5, 0, 0, 0);
             DockPanel.SetDock(eye, Dock.Right);
             row.Children.Add(eye);
@@ -225,10 +224,13 @@ namespace FloatLeaf
             button.ToolTip = ReaderText.Get("选择颜色", "Choose color");
             AutomationProperties.SetName(button, caption);
             var chipRow = new StackPanel { Orientation = Orientation.Horizontal };
-            var chip = new Border { Width = 13, Height = 13, Margin = new Thickness(0, 0, 6, 0), CornerRadius = new CornerRadius(3),
-                BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1) };
+            var chip = new Border { CornerRadius = new CornerRadius(2) };
+            chip.SetResourceReference(UIElement.OpacityProperty, "PanelInkOpacity");
+            var swatch = new Border { Width = 13, Height = 13, Margin = new Thickness(0, 0, 6, 0),
+                CornerRadius = new CornerRadius(3), BorderThickness = new Thickness(1), Child = chip };
+            swatch.SetResourceReference(Border.BorderBrushProperty, "PanelEdge");
             var hex = Label("", 11, "PanelInk");
-            chipRow.Children.Add(chip);
+            chipRow.Children.Add(swatch);
             chipRow.Children.Add(hex);
             button.Content = chipRow;
             DockPanel.SetDock(button, Dock.Right);
@@ -254,7 +256,7 @@ namespace FloatLeaf
             button.Click += delegate { choose(false); };
         }
 
-        public static FrameworkElement Contents(IList<string> titles, int selected, Action<int> choose, Action close, double contentOpacity = 1)
+        public static FrameworkElement Contents(IList<string> titles, int selected, Action<int> choose, Action close)
         {
             DockPanel page = Page(ReaderText.Get("章节目录", "Contents"), close);
             var list = new ListBox {
@@ -288,13 +290,9 @@ namespace FloatLeaf
 
         private static DockPanel Page(string title, Action close)
         {
-            var page = new DockPanel {
-                LastChildFill = true, Background = Brushes.Transparent,
-                Resources = (ResourceDictionary)XamlReader.Parse(Styles)
-            };
+            var page = new DockPanel { LastChildFill = true, Background = Brushes.Transparent };
+            page.Resources.MergedDictionaries.Add(SharedStyles);
             TextElementFont(page);
-
-            page.SetResourceReference(Panel.BackgroundProperty, "PanelPaper");
             var header = new DockPanel { Margin = new Thickness(18, 3, 9, 4), Height = 27 };
             var dismiss = new Button {
                 Width = 28, Height = 26, Cursor = Cursors.Hand
@@ -374,18 +372,34 @@ namespace FloatLeaf
 
         private const string Styles = @"
 <ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
-  <SolidColorBrush x:Key='PanelPaper' Color='#F51F2022'/>
-  <SolidColorBrush x:Key='PanelInk' Color='#F0F0F0'/>
-  <SolidColorBrush x:Key='PanelMuted' Color='#BEBEC2'/>
-  <SolidColorBrush x:Key='PanelEdge' Color='#49494D'/>
-  <SolidColorBrush x:Key='PanelTrack' Color='#717176'/>
+  <Style x:Key='PanelInput' TargetType='TextBox'>
+    <Setter Property='Foreground' Value='{DynamicResource PanelInk}'/>
+    <Setter Property='CaretBrush' Value='{DynamicResource PanelInk}'/>
+    <Setter Property='SelectionBrush' Value='{DynamicResource PanelSelection}'/>
+    <Setter Property='SelectionTextBrush' Value='{DynamicResource PanelInk}'/>
+    <Setter Property='SelectionOpacity' Value='1'/>
+    <Setter Property='Background' Value='{DynamicResource PanelSurface}'/>
+    <Setter Property='BorderBrush' Value='{DynamicResource PanelEdge}'/>
+    <Setter Property='BorderThickness' Value='1'/>
+    <Setter Property='FocusVisualStyle' Value='{x:Null}'/>
+    <Setter Property='Template'><Setter.Value>
+      <ControlTemplate TargetType='TextBox'>
+        <Border x:Name='frame' Background='{TemplateBinding Background}' BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='3'>
+          <ScrollViewer x:Name='PART_ContentHost' Focusable='False' HorizontalScrollBarVisibility='Hidden' VerticalScrollBarVisibility='Hidden'/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='frame' Property='BorderBrush' Value='{DynamicResource PanelTrack}'/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate>
+    </Setter.Value></Setter>
+  </Style>
   <Style x:Key='PanelButton' TargetType='Button'>
     <Setter Property='Cursor' Value='Hand'/>
     <Setter Property='FontSize' Value='12'/>
     <Setter Property='Padding' Value='8,4'/>
-    <Setter Property='Foreground' Value='{StaticResource PanelInk}'/>
-    <Setter Property='Background' Value='#2A2B2D'/>
-    <Setter Property='BorderBrush' Value='#49494D'/>
+    <Setter Property='Foreground' Value='{DynamicResource PanelInk}'/>
+    <Setter Property='Background' Value='{DynamicResource PanelSurface}'/>
+    <Setter Property='BorderBrush' Value='{DynamicResource PanelEdge}'/>
     <Setter Property='FocusVisualStyle' Value='{x:Null}'/>
     <Setter Property='Template'><Setter.Value>
       <ControlTemplate TargetType='Button'>
@@ -393,9 +407,9 @@ namespace FloatLeaf
           <ContentPresenter VerticalAlignment='Center' RecognizesAccessKey='True'/>
         </Border>
         <ControlTemplate.Triggers>
-          <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='frame' Property='Background' Value='#37383B'/></Trigger>
-          <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='frame' Property='BorderBrush' Value='#BEBEC2'/></Trigger>
-          <Trigger Property='IsPressed' Value='True'><Setter TargetName='frame' Property='Background' Value='#202124'/></Trigger>
+          <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='frame' Property='Background' Value='{DynamicResource PanelHover}'/></Trigger>
+          <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='frame' Property='BorderBrush' Value='{DynamicResource PanelTrack}'/></Trigger>
+          <Trigger Property='IsPressed' Value='True'><Setter TargetName='frame' Property='Background' Value='{DynamicResource PanelPressed}'/></Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate>
     </Setter.Value></Setter>
@@ -405,16 +419,18 @@ namespace FloatLeaf
     <Setter Property='HasDropShadow' Value='False'/>
     <Setter Property='Template'><Setter.Value>
       <ControlTemplate TargetType='ContextMenu'>
-        <Border Background='#27282B' BorderBrush='#515257' BorderThickness='1' CornerRadius='7' Padding='4'>
-          <ScrollViewer MaxHeight='320' VerticalScrollBarVisibility='Auto' HorizontalScrollBarVisibility='Disabled'>
-            <ItemsPresenter/>
-          </ScrollViewer>
+        <Border Background='{TemplateBinding Background}' CornerRadius='7'>
+          <Border Background='{DynamicResource PanelPaper}' BorderBrush='{DynamicResource PanelEdge}' BorderThickness='1' CornerRadius='7' Padding='4'>
+            <ScrollViewer Style='{DynamicResource PanelScroll}' MaxHeight='320' VerticalScrollBarVisibility='Auto' HorizontalScrollBarVisibility='Disabled'>
+              <ItemsPresenter/>
+            </ScrollViewer>
+          </Border>
         </Border>
       </ControlTemplate>
     </Setter.Value></Setter>
   </Style>
   <Style x:Key='FontEntry' TargetType='MenuItem'>
-    <Setter Property='Foreground' Value='#EFEFF0'/>
+    <Setter Property='Foreground' Value='{DynamicResource PanelInk}'/>
     <Setter Property='FontSize' Value='12'/>
     <Setter Property='MinWidth' Value='148'/>
     <Setter Property='Cursor' Value='Hand'/>
@@ -424,25 +440,27 @@ namespace FloatLeaf
           <Border x:Name='frame' Background='Transparent' CornerRadius='4' Padding='5,6'>
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition Width='15'/><ColumnDefinition Width='*'/><ColumnDefinition Width='12'/></Grid.ColumnDefinitions>
-              <Path x:Name='mark' Visibility='Collapsed' Data='M1,5 L4,8 L10,2' Stroke='#EFEFF0' StrokeThickness='1.35' Width='11' Height='10' HorizontalAlignment='Left' VerticalAlignment='Center'/>
+              <Path x:Name='mark' Visibility='Collapsed' Data='M1,5 L4,8 L10,2' Stroke='{TemplateBinding Foreground}' StrokeThickness='1.35' Width='11' Height='10' HorizontalAlignment='Left' VerticalAlignment='Center'/>
               <TextBlock Grid.Column='1' Text='{TemplateBinding Header}' Foreground='{TemplateBinding Foreground}' TextTrimming='CharacterEllipsis' MaxWidth='245' HorizontalAlignment='Left' VerticalAlignment='Center'/>
-              <Path x:Name='arrow' Grid.Column='2' Visibility='Collapsed' Data='M1,1 L5,5 L1,9' Stroke='#BCBDC2' StrokeThickness='1.15' Width='7' Height='10' VerticalAlignment='Center'/>
+              <Path x:Name='arrow' Grid.Column='2' Visibility='Collapsed' Data='M1,1 L5,5 L1,9' Stroke='{DynamicResource PanelMuted}' StrokeThickness='1.15' Width='7' Height='10' VerticalAlignment='Center'/>
             </Grid>
           </Border>
           <Popup x:Name='PART_Popup' Placement='Right' HorizontalOffset='-1' IsOpen='{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}'
                  Focusable='False' AllowsTransparency='True' PopupAnimation='None'>
-            <Border Background='#27282B' BorderBrush='#515257' BorderThickness='1' CornerRadius='7' Padding='4'>
-              <ScrollViewer MaxHeight='320' VerticalScrollBarVisibility='Auto' HorizontalScrollBarVisibility='Disabled'>
-                <ItemsPresenter x:Name='ItemsPresenter' KeyboardNavigation.DirectionalNavigation='Cycle'/>
-              </ScrollViewer>
+            <Border Background='{TemplateBinding Background}' CornerRadius='7'>
+              <Border Background='{DynamicResource PanelPaper}' BorderBrush='{DynamicResource PanelEdge}' BorderThickness='1' CornerRadius='7' Padding='4'>
+                <ScrollViewer Style='{DynamicResource PanelScroll}' MaxHeight='320' VerticalScrollBarVisibility='Auto' HorizontalScrollBarVisibility='Disabled'>
+                  <ItemsPresenter x:Name='ItemsPresenter' KeyboardNavigation.DirectionalNavigation='Cycle'/>
+                </ScrollViewer>
+              </Border>
             </Border>
           </Popup>
         </Grid>
         <ControlTemplate.Triggers>
           <Trigger Property='HasItems' Value='True'><Setter TargetName='arrow' Property='Visibility' Value='Visible'/></Trigger>
           <Trigger Property='IsChecked' Value='True'><Setter TargetName='mark' Property='Visibility' Value='Visible'/></Trigger>
-          <Trigger Property='IsHighlighted' Value='True'><Setter TargetName='frame' Property='Background' Value='#414247'/></Trigger>
-          <Trigger Property='IsSubmenuOpen' Value='True'><Setter TargetName='frame' Property='Background' Value='#414247'/></Trigger>
+          <Trigger Property='IsHighlighted' Value='True'><Setter TargetName='frame' Property='Background' Value='{DynamicResource PanelHover}'/></Trigger>
+          <Trigger Property='IsSubmenuOpen' Value='True'><Setter TargetName='frame' Property='Background' Value='{DynamicResource PanelHover}'/></Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate>
     </Setter.Value></Setter>

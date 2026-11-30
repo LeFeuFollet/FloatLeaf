@@ -50,7 +50,6 @@ namespace FloatLeaf
         private readonly Grid overlay = new Grid();
         private readonly TextBlock noticeText = ReaderStyle.Label("", 12, FontWeights.Normal);
         private readonly Border notice = new Border();
-        private readonly List<Button> buttons = new List<Button>();
         private Button pin, privacy, settings, dismissNotice;
         private ShapePath gripIcon;
         private WelcomeView welcome;
@@ -70,6 +69,9 @@ namespace FloatLeaf
             ReaderText.English = prefs.English;
             FontFamily = ReaderStyle.Interface;
             Resources[typeof(ToolTip)] = ReaderStyle.HintStyle;
+            Resources.MergedDictionaries.Add(ReaderPanels.SharedStyles);
+            SetResourceReference(ReaderStyle.HintPaperProperty, "PanelPaper");
+            SetResourceReference(ReaderStyle.HintInkProperty, "PanelInk");
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.CanMinimize;
             AllowsTransparency = true;
@@ -130,7 +132,7 @@ namespace FloatLeaf
         {
             string label = labelZh == null ? null : ReaderText.Get(labelZh, labelEn);
             Button button = ReaderStyle.Tool(id, icon, label, ReaderText.Get(chinese, english), action);
-            buttons.Add(button);
+            button.SetResourceReference(Control.ForegroundProperty, "PanelMuted");
             languageUpdates.Add(delegate {
                 SetHint(button, ReaderText.Get(chinese, english));
                 if (labelZh != null)
@@ -148,6 +150,7 @@ namespace FloatLeaf
         private void ApplyLanguage()
         {
             foreach (Action update in languageUpdates) update();
+            welcome.ApplyLanguage();
             location.ToolTip = ReaderText.Get("当前章节 / 总章节", "Current chapter / total chapters");
             grip.ToolTip = ReaderText.Get("拖动调整大小", "Drag to resize");
             AutomationProperties.SetName(reading, ReaderText.Get("阅读正文", "Reading area"));
@@ -166,6 +169,7 @@ namespace FloatLeaf
         {
             frame.CornerRadius = new CornerRadius(8);
             frame.BorderThickness = new Thickness(1);
+            frame.SetResourceReference(Border.BackgroundProperty, "PanelPaper");
             frame.Child = layout;
             Content = frame;
             layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(35) });
@@ -198,12 +202,15 @@ namespace FloatLeaf
             notice.CornerRadius = new CornerRadius(7);
             var row = new DockPanel();
             dismissNotice = ButtonFor("DismissNotice", "close", "关闭提示", "Dismiss message", ClearNotice);
+            dismissNotice.SetResourceReference(Control.ForegroundProperty, "PanelInk");
             DockPanel.SetDock(dismissNotice, Dock.Right);
             row.Children.Add(dismissNotice);
             noticeText.TextWrapping = TextWrapping.Wrap;
             noticeText.TextTrimming = TextTrimming.None;
             row.Children.Add(noticeText);
             notice.Child = row;
+            notice.SetResourceReference(Border.BackgroundProperty, "PanelSurface");
+            noticeText.SetResourceReference(TextBlock.ForegroundProperty, "PanelInk");
             notice.Visibility = Visibility.Collapsed;
             Grid.SetRow(notice, 1);
             layout.Children.Add(notice);
@@ -323,6 +330,7 @@ namespace FloatLeaf
             returnToText.Visibility = Visibility.Collapsed;
             nav.Children.Add(returnToText);
             location.HorizontalAlignment = HorizontalAlignment.Right;
+            location.SetResourceReference(TextBlock.ForegroundProperty, "PanelMuted");
             nav.Children.Add(location);
             layout.Children.Add(footerSurface);
 
@@ -341,6 +349,7 @@ namespace FloatLeaf
                 Height = Math.Max(MinHeight, ActualHeight + e.VerticalChange);
             };
             gripIcon = ReaderStyle.Glyph("grip", 7);
+            gripIcon.SetResourceReference(ShapePath.StrokeProperty, "PanelMuted");
             gripIcon.HorizontalAlignment = HorizontalAlignment.Right;
             gripIcon.VerticalAlignment = VerticalAlignment.Bottom;
             gripIcon.Margin = new Thickness(0, 0, 4, 4);
@@ -366,18 +375,12 @@ namespace FloatLeaf
 
             var ink = ReaderStyle.Brush(prefs.InkColor, 1);
             var muted = ReaderStyle.Brush(prefs.InkColor, .78);
-            frame.Background = ReaderStyle.Brush(prefs.PaperColor, prefs.BackOpacity);
+            ReaderStyle.ApplyPalette(Resources, prefs);
+            overlay.Background = prefs.BackOpacity == 0 ? ReaderStyle.InputSurface : Brushes.Transparent;
             frame.BorderBrush = ReaderStyle.Brush(prefs.InkColor, .12 * prefs.BackOpacity);
-            SetValue(ReaderStyle.HintPaperProperty, ReaderStyle.Brush("#242424", .98));
-            SetValue(ReaderStyle.HintInkProperty, Brushes.WhiteSmoke);
             reading.SetInk(ink, muted, prefs.TextOpacity);
-            foreach (Button button in buttons) button.Foreground = muted;
-            location.Foreground = gripIcon.Stroke = muted;
-            pin.Foreground = prefs.Pinned ? ink : muted;
-            privacy.Foreground = prefs.HoverHide ? ink : muted;
-            welcome.Apply(prefs.TextOpacity, prefs.InkColor);
-            noticeText.Foreground = dismissNotice.Foreground = Brushes.WhiteSmoke;
-            notice.Background = ReaderStyle.Brush("#242424", .97);
+            pin.SetResourceReference(Control.ForegroundProperty, prefs.Pinned ? "PanelInk" : "PanelMuted");
+            privacy.SetResourceReference(Control.ForegroundProperty, prefs.HoverHide ? "PanelInk" : "PanelMuted");
             ApplyReadingLayout();
             SetChrome(compactChrome);
         }
@@ -603,7 +606,7 @@ namespace FloatLeaf
                 panel = ReaderPanels.Contents(book.Chapters.Select(c => c.Title).ToList(), chapter, delegate(int selected) {
                     ClosePanel();
                     if (selected != chapter) { RenderChapter(selected, 0); QueueSave(); }
-                }, ClosePanel, prefs.TextOpacity);
+                }, ClosePanel);
             }
             overlay.Children.Add(panel);
             UpdateView();
@@ -752,8 +755,7 @@ namespace FloatLeaf
         private void SetChrome(bool compact)
         {
             compactChrome = compact;
-            double opacity = compact ? 0 : panelName == null ? prefs.TextOpacity : Math.Max(.55, prefs.TextOpacity);
-            headerSurface.Opacity = footerSurface.Opacity = gripIcon.Opacity = opacity;
+            headerSurface.Opacity = footerSurface.Opacity = gripIcon.Opacity = compact ? 0 : 1;
             headerSurface.IsHitTestVisible = footerSurface.IsHitTestVisible = grip.IsHitTestVisible = !compact;
         }
 

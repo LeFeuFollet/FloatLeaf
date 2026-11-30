@@ -19,7 +19,7 @@ namespace FloatLeaf
         {
             IsActive = true;
             try {
-                var editor = new ColorEditor(initial) { Owner = owner };
+                var editor = new ColorEditor(owner, initial);
                 bool accepted = editor.ShowDialog() == true;
                 picked = accepted ? editor.Value : initial;
                 return accepted;
@@ -36,28 +36,42 @@ namespace FloatLeaf
             private readonly Button accept = new Button();
             private bool syncing;
 
-            internal ColorEditor(Color initial)
+            internal ColorEditor(Window owner, Color initial)
             {
+                Owner = owner;
+                ReaderStyle.SharePalette(this, owner);
                 Title = ReaderText.Get("选择颜色", "Choose color");
                 WindowStartupLocation = WindowStartupLocation.CenterOwner;
+                WindowStyle = WindowStyle.None;
+                AllowsTransparency = true;
                 SizeToContent = SizeToContent.Height;
                 ResizeMode = ResizeMode.NoResize;
                 ShowInTaskbar = false;
                 Width = 310;
                 FontFamily = ReaderStyle.Interface;
-                Background = new SolidColorBrush(Color.FromRgb(36, 36, 38));
-                Foreground = Brushes.WhiteSmoke;
-                var body = new StackPanel { Margin = new Thickness(16) };
-                Content = body;
+                Background = ReaderStyle.InputSurface;
+                SetResourceReference(ForegroundProperty, "PanelInk");
+                var body = new StackPanel();
+                var frame = new Border { BorderThickness = new Thickness(1), Padding = new Thickness(16, 8, 16, 16), Child = body };
+                frame.SetResourceReference(Border.BackgroundProperty, "PanelPaper");
+                frame.SetResourceReference(Border.BorderBrushProperty, "PanelEdge");
+                Content = frame;
+
+                var title = ReaderStyle.Label(Title, 14, FontWeights.Medium);
+                var titleBar = new Border { Height = 28, Background = Brushes.Transparent,
+                    Margin = new Thickness(0, 0, 0, 6), Child = title };
+                titleBar.MouseLeftButtonDown += delegate { DragMove(); };
+                body.Children.Add(titleBar);
 
                 var header = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
-                sample.Width = 60;
-                sample.CornerRadius = new CornerRadius(4);
-                sample.BorderThickness = new Thickness(1);
-                sample.BorderBrush = Brushes.Gray;
-                sample.Margin = new Thickness(0, 0, 10, 0);
-                header.Children.Add(sample);
+                sample.CornerRadius = new CornerRadius(3);
+                sample.SetResourceReference(UIElement.OpacityProperty, "PanelInkOpacity");
+                var swatch = new Border { Width = 60, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1),
+                    Margin = new Thickness(0, 0, 10, 0), Child = sample };
+                swatch.SetResourceReference(Border.BorderBrushProperty, "PanelEdge");
+                header.Children.Add(swatch);
                 hex.Padding = new Thickness(7, 4, 7, 4);
+                hex.SetResourceReference(FrameworkElement.StyleProperty, "PanelInput");
                 AutomationProperties.SetName(hex, "HEX");
                 hex.TextChanged += delegate {
                     if (syncing) return;
@@ -76,10 +90,12 @@ namespace FloatLeaf
                     var row = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
                     row.Children.Add(new TextBlock { Text = names[i], Width = 42, VerticalAlignment = VerticalAlignment.Center });
                     numbers[i] = new TextBlock { Width = 30, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+                    numbers[i].SetResourceReference(TextBlock.ForegroundProperty, "PanelMuted");
                     DockPanel.SetDock(numbers[i], Dock.Right);
                     row.Children.Add(numbers[i]);
                     channels[i] = new Slider { Minimum = 0, Maximum = 255, TickFrequency = 1, IsSnapToTickEnabled = true,
                         IsMoveToPointEnabled = true, VerticalAlignment = VerticalAlignment.Center };
+                    channels[i].SetResourceReference(FrameworkElement.StyleProperty, "PanelSlider");
                     AutomationProperties.SetName(channels[i], names[i]);
                     channels[i].ValueChanged += delegate {
                         if (!syncing) SetColor((byte)channels[0].Value, (byte)channels[1].Value, (byte)channels[2].Value, true);
@@ -90,7 +106,9 @@ namespace FloatLeaf
                 var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
                     Margin = new Thickness(0, 14, 0, 0) };
                 var cancel = new Button { Content = ReaderText.Get("取消", "Cancel"), MinWidth = 68, Height = 27, IsCancel = true };
+                cancel.SetResourceReference(FrameworkElement.StyleProperty, "PanelButton");
                 accept.Content = ReaderText.Get("确定", "OK");
+                accept.SetResourceReference(FrameworkElement.StyleProperty, "PanelButton");
                 accept.MinWidth = 68;
                 accept.Height = 27;
                 accept.Margin = new Thickness(8, 0, 0, 0);

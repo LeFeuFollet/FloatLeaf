@@ -398,29 +398,37 @@ namespace FloatLeaf
             CloseNote();
             var heading = new DockPanel { LastChildFill = true };
             var close = new Button {
-                Content = "×", FontSize = 16, MinWidth = 26, Padding = new Thickness(2, 0, 2, 0),
-                Foreground = Brushes.WhiteSmoke, Background = Brushes.Transparent, BorderThickness = new Thickness(0),
+                Width = 26, Height = 22,
                 Cursor = Cursors.Hand, ToolTip = ReaderText.Get("关闭注释", "Close note")
             };
+            close.SetResourceReference(FrameworkElement.StyleProperty, "PanelClose");
             AutomationProperties.SetName(close, (string)close.ToolTip);
             close.Click += delegate { CloseNote(); };
             DockPanel.SetDock(close, Dock.Right);
             heading.Children.Add(close);
-            heading.Children.Add(new TextBlock { Text = ReaderText.Get("注释", "Note"), Foreground = Brushes.Silver,
-                VerticalAlignment = VerticalAlignment.Center, FontSize = 12 });
-            var content = new DockPanel();
+            var caption = ReaderStyle.Label(ReaderText.Get("注释", "Note"), 12, FontWeights.Normal);
+            caption.SetResourceReference(TextBlock.ForegroundProperty, "PanelMuted");
+            heading.Children.Add(caption);
+            var content = new DockPanel { Background = ReaderStyle.InputSurface };
             DockPanel.SetDock(heading, Dock.Top);
             content.Children.Add(heading);
-            content.Children.Add(new ScrollViewer {
+            var note = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap,
+                FontFamily = document.FontFamily, FontSize = Math.Max(14, Math.Min(20, document.FontSize)), Margin = new Thickness(0, 4, 0, 0) };
+            note.SetResourceReference(TextBlock.ForegroundProperty, "PanelInk");
+            var viewer = new ScrollViewer {
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                MaxHeight = Math.Max(40, Math.Min(240, ActualHeight - 53)),
-                Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.WhiteSmoke,
-                    FontFamily = document.FontFamily, FontSize = Math.Max(14, Math.Min(20, document.FontSize)), Margin = new Thickness(0, 4, 0, 0) }
-            });
-            var card = new Border { Background = new SolidColorBrush(Color.FromRgb(42, 43, 46)), BorderBrush = Brushes.DimGray,
+                MaxHeight = Math.Max(40, Math.Min(240, ActualHeight - 53)), Content = note };
+            viewer.SetResourceReference(FrameworkElement.StyleProperty, "PanelScroll");
+            content.Children.Add(viewer);
+            var card = new Border {
                 BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5), Padding = new Thickness(10, 5, 8, 8),
                 MaxWidth = Math.Max(80, Math.Min(360, ActualWidth - 12)), MinWidth = Math.Min(140, Math.Max(80, ActualWidth - 12)),
                 Child = content };
+            ReaderStyle.SharePalette(card, this);
+            card.SetResourceReference(Border.BackgroundProperty, "PanelPaper");
+            card.SetResourceReference(Border.BorderBrushProperty, "PanelEdge");
+            card.SetResourceReference(ReaderStyle.HintPaperProperty, "PanelPaper");
+            card.SetResourceReference(ReaderStyle.HintInkProperty, "PanelInk");
             card.PreviewKeyDown += delegate(object s, KeyEventArgs e) {
                 if (e.Key == Key.Escape) { CloseNote(); e.Handled = true; }
             };

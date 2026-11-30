@@ -130,12 +130,12 @@ namespace FloatLeaf
           <ContentPresenter HorizontalAlignment='Stretch'/>
         </Border>
         <ControlTemplate.Triggers>
-          <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='row' Property='Background' Value='#303134'/></Trigger>
+          <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='row' Property='Background' Value='{DynamicResource PanelHover}'/></Trigger>
           <Trigger Property='IsKeyboardFocused' Value='True'>
-            <Setter TargetName='row' Property='Background' Value='#303134'/>
+            <Setter TargetName='row' Property='Background' Value='{DynamicResource PanelHover}'/>
             <Setter TargetName='row' Property='BorderBrush' Value='{DynamicResource PanelMuted}'/>
           </Trigger>
-          <Trigger Property='IsPressed' Value='True'><Setter TargetName='row' Property='Background' Value='#252629'/></Trigger>
+          <Trigger Property='IsPressed' Value='True'><Setter TargetName='row' Property='Background' Value='{DynamicResource PanelPressed}'/></Trigger>
         </ControlTemplate.Triggers>
       </ControlTemplate></Button.Template>
       <StackPanel>

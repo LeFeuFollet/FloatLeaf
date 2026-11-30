@@ -53,9 +53,10 @@ namespace FloatLeaf
         private static Button SelectionButton(string id)
         {
             var button = new Button {
-                Foreground = Brushes.WhiteSmoke, Padding = new Thickness(10, 4, 10, 4),
+                Padding = new Thickness(10, 4, 10, 4),
                 FontFamily = ReaderStyle.Interface, FontSize = 13, Cursor = Cursors.Hand, Focusable = false
             };
+            button.SetResourceReference(Control.ForegroundProperty, "PanelInk");
             var frame = new FrameworkElementFactory(typeof(Border));
             frame.Name = "Surface";
             frame.SetValue(Border.CornerRadiusProperty, new CornerRadius(3));
@@ -64,8 +65,11 @@ namespace FloatLeaf
             frame.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
             var template = new ControlTemplate(typeof(Button)) { VisualTree = frame };
             var hover = new Trigger { Property = IsMouseOverProperty, Value = true };
-            hover.Setters.Add(new Setter(Border.BackgroundProperty, ReaderStyle.Brush("#47484C", 1), "Surface"));
+            hover.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension("PanelHover"), "Surface"));
             template.Triggers.Add(hover);
+            var pressed = new Trigger { Property = Button.IsPressedProperty, Value = true };
+            pressed.Setters.Add(new Setter(Border.BackgroundProperty, new DynamicResourceExtension("PanelPressed"), "Surface"));
+            template.Triggers.Add(pressed);
             button.Template = template;
             AutomationProperties.SetAutomationId(button, id);
             return button;
@@ -75,14 +79,16 @@ namespace FloatLeaf
         {
             selectionBar.HorizontalAlignment = HorizontalAlignment.Left;
             selectionBar.VerticalAlignment = VerticalAlignment.Top;
-            selectionBar.Background = ReaderStyle.Brush("#303135", 1);
-            selectionBar.BorderBrush = Brushes.DimGray;
+            selectionBar.SetResourceReference(Border.BackgroundProperty, "PanelPaper");
+            selectionBar.SetResourceReference(Border.BorderBrushProperty, "PanelEdge");
             selectionBar.BorderThickness = new Thickness(1);
             selectionBar.CornerRadius = new CornerRadius(4);
             selectionBar.Visibility = Visibility.Collapsed;
-            var actions = new StackPanel { Orientation = Orientation.Horizontal };
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, Background = ReaderStyle.InputSurface };
             actions.Children.Add(excerptButton);
-            actions.Children.Add(new Border { Width = 1, Height = 13, Background = Brushes.DimGray });
+            var divider = new Border { Width = 1, Height = 13 };
+            divider.SetResourceReference(Border.BackgroundProperty, "PanelEdge");
+            actions.Children.Add(divider);
             actions.Children.Add(copyButton);
             selectionBar.Child = actions;
             Children.Add(selectionBar);

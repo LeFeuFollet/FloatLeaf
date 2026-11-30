@@ -6,7 +6,6 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace FloatLeaf
@@ -56,11 +55,9 @@ namespace FloatLeaf
                 searchRow.Children.Add(back);
                 input = new TextBox {
                     FontSize = 13, Padding = new Thickness(6, 2, 4, 2), Text = search.Query,
-                    VerticalContentAlignment = VerticalAlignment.Center, Background = ReaderStyle.Brush("#2A2B2D", 1),
-                    CaretBrush = Brushes.White
+                    VerticalContentAlignment = VerticalAlignment.Center
                 };
-                input.SetResourceReference(Control.ForegroundProperty, "PanelInk");
-                input.SetResourceReference(Control.BorderBrushProperty, "PanelTrack");
+                input.SetResourceReference(FrameworkElement.StyleProperty, "PanelInput");
                 AutomationProperties.SetName(input, ReaderText.Get("搜索词", "Search text"));
                 AutomationProperties.SetAutomationId(input, "SearchQuery");
                 searchRow.Children.Add(input);

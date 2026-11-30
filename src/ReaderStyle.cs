@@ -18,6 +18,39 @@ namespace FloatLeaf
             "HintInk", typeof(Brush), typeof(ReaderStyle), new FrameworkPropertyMetadata(Brushes.Gray, FrameworkPropertyMetadataOptions.Inherits));
         internal static readonly Style HintStyle = CreateHintStyle();
         private static readonly Style KeyboardFocus = CreateKeyboardFocus();
+        // A layered window passes clicks through pixels whose alpha is exactly zero.
+        internal static readonly Brush InputSurface = Brush(Colors.Black, 1.0 / 255);
+
+        internal static void ApplyPalette(ResourceDictionary resources, ReaderStore prefs)
+        {
+            Color ink = prefs.InkColor;
+            double paper = prefs.BackOpacity, text = prefs.TextOpacity;
+            SetBrush(resources, "PanelPaper", prefs.PaperColor, paper);
+            SetBrush(resources, "PanelSurface", ink, .08 * paper);
+            SetBrush(resources, "PanelHover", ink, .16 * paper);
+            SetBrush(resources, "PanelPressed", ink, .24 * paper);
+            SetBrush(resources, "PanelInk", ink, text);
+            SetBrush(resources, "PanelMuted", ink, .78 * text);
+            SetBrush(resources, "PanelEdge", ink, .22 * text);
+            SetBrush(resources, "PanelTrack", ink, .48 * text);
+            SetBrush(resources, "PanelSelection", ink, .45 * text);
+            if (!Equals(resources["PanelInkOpacity"], text)) resources["PanelInkOpacity"] = text;
+        }
+
+        private static void SetBrush(ResourceDictionary resources, string key, Color color, double opacity)
+        {
+            var current = resources[key] as SolidColorBrush;
+            if (current == null || current.Color != color || current.Opacity != opacity)
+                resources[key] = Brush(color, opacity);
+        }
+
+        internal static void SharePalette(FrameworkElement popup, FrameworkElement owner)
+        {
+            // Menus and note popups have their own visual tree.
+            var window = Window.GetWindow(owner);
+            if (window != null && !popup.Resources.MergedDictionaries.Contains(window.Resources))
+                popup.Resources.MergedDictionaries.Add(window.Resources);
+        }
 
         internal static SolidColorBrush Brush(string hex, double opacity)
         {
@@ -107,6 +140,12 @@ namespace FloatLeaf
             style.Setters.Add(new Setter(Control.FontFamilyProperty, Interface));
             style.Setters.Add(new Setter(Control.FontSizeProperty, 11.0));
             style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(7, 4, 7, 4)));
+            var frame = new FrameworkElementFactory(typeof(Border));
+            frame.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+            frame.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Control.PaddingProperty));
+            frame.SetValue(Border.CornerRadiusProperty, new CornerRadius(4));
+            frame.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
+            style.Setters.Add(new Setter(Control.TemplateProperty, new ControlTemplate(typeof(ToolTip)) { VisualTree = frame }));
             return style;
         }
 
@@ -114,7 +153,7 @@ namespace FloatLeaf
         {
             var outline = new FrameworkElementFactory(typeof(Border));
             outline.SetValue(Border.BackgroundProperty, Brushes.Transparent);
-            outline.SetValue(Border.BorderBrushProperty, Brush("#888888", .85));
+            outline.SetResourceReference(Border.BorderBrushProperty, "PanelTrack");
             outline.SetValue(Border.BorderThicknessProperty, new Thickness(1));
             outline.SetValue(Border.CornerRadiusProperty, new CornerRadius(3));
             outline.SetValue(FrameworkElement.MarginProperty, new Thickness(1));
