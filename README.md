@@ -1,6 +1,6 @@
 <picture>
   <source media="(max-width: 600px)" srcset="docs/reading-preview-mobile.png">
-  <img src="docs/reading-preview.png" alt="FloatLeaf · 浮页。纯黑背景上以灰字显示《仿生人会梦见电子羊吗？》的试读短句。">
+  <img src="docs/reading-preview.png" alt="FloatLeaf 浮页。黑底灰字的阅读窗口里，法老号正驶回马赛港。">
 </picture>
 
 <p align="center">
@@ -8,46 +8,44 @@
   <sub>Windows 10 / 11 &nbsp;·&nbsp; .NET Framework 4.8</sub>
 </p>
 
-解压后双击 `FloatLeaf.exe`，拖进一本 EPUB，或点「内置试读」读一句《仿生人会梦见电子羊吗？》。
+浮页是一个可以置顶的 Windows EPUB 阅读器。解压后双击 `FloatLeaf.exe`，把书拖进窗口就能读。
 
-## 鼠标移开，书就收起来
+## 移开鼠标，隐藏书窗
 
-开启「移开鼠标时隐藏」后，指针一离开，书窗就隐去。移回原处，接着读刚才那一行。
+打开「移开鼠标时隐藏」，指针离开时书窗隐去，移回来就能接着读。
 
 <p align="center">
-  <img src="docs/hover-hide.gif" width="680" alt="灰色正文停在黑底上，指针移出，小窗消失。指针移回，原句重新出现。">
+  <img src="docs/hover-hide.gif" width="680" alt="鼠标移出，《基督山伯爵》的书窗隐去。移回原处，正文重新出现。">
 </p>
 
-## 底色和字迹，分别调淡
+## 单独调节底色和字迹
 
-看同一页正文。先把背景不透明度从 100% 降到 0%，黑底上留下字迹。再把文字不透明度从 100% 降到 0%，看字一点点淡去。
+背景调到 0%，只留下文字。字迹的深浅也可以单独调。
 
 <p align="center">
   <img src="docs/opacity.gif" width="680" alt="正文页先演示背景不透明度从 100% 降到 0%，再演示文字不透明度从 100% 降到 0%。">
 </p>
 
-## 点一下上标，就地读注释
+## 在正文旁读注释
 
-点试读短句末尾的上标，浮页的译注就在句边展开。读完点回正文，书还停在原处。
+点「士麦那」旁的上标，就能看到这座港口今天的名字。点回正文，继续往下读。
 
 <p align="center">
-  <img src="docs/inline-note.gif" width="580" alt="点击《仿生人会梦见电子羊吗？》引句末尾的上标，展开关于 things 和 lives 的译注，再点正文收起。">
+  <img src="docs/inline-note.gif" width="580" alt="点击士麦那旁的上标，弹出注释，说明这座港口今天叫伊兹密尔。">
 </p>
 
-试读短句出自菲利普·K. 迪克的小说，中文为浮页试译。[英文引文出处](https://exhibits.library.cornell.edu/androids/feature/introduction)
+## 搜前文，也搜后文
 
-## 前文和后文，分开找
-
-**向前搜索**　读到札记，想再看一眼前面那句“生命”。按 `Ctrl+F` 搜「生命」，点结果回看，按 `Alt+←` 返回。
+**向前搜索**　按 `Ctrl+F` 找读过的段落。点结果回看，按 `Alt+←` 回到刚才读的位置。
 
 <p align="center">
-  <img src="docs/search-earlier.gif" width="580" alt="向前搜索显示读过的段落和摘录，点一下结果回看，再返回搜索前的位置。">
+  <img src="docs/search-earlier.gif" width="580" alt="在第二章向前搜「领港员」，回看第一章法老号进港的一段，再返回原处。">
 </p>
 
-**向后搜索**　从摘句往后找「电子羊」，后文先藏着。点一次，在列表里预览章名和摘录。再点同一条，才翻到那段札记。
+**向后搜索**　找还没读到的段落。点一次结果，展开章名和正文预览。再点同一条，跳到那一段。
 
 <p align="center">
-  <img src="docs/search-demo.gif" width="580" alt="向后搜索时先看到隐藏的结果。第一次点击展开真实摘录，第二次点击同一条才跳到原文。">
+  <img src="docs/search-demo.gif" width="580" alt="在第一章向后搜「楼梯」。第一次点击预览唐泰斯回家的一段，第二次跳到第二章原文。">
 </p>
 
 ---
