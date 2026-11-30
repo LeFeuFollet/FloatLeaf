@@ -11,12 +11,13 @@ using System.Windows.Threading;
 
 namespace FloatLeaf
 {
-    internal sealed class ReaderContent : Grid
+    internal sealed partial class ReaderContent : Grid
     {
         private static readonly Thickness PaperMargin = new Thickness(20, 10, 20, 8);
         private static readonly Brush PageHitAreas = CreatePageHitAreas();
         private readonly RichTextBox scroll = new RichTextBox();
-        private readonly DocumentPageView page = new DocumentPageView();
+        private readonly FlowDocumentPageViewer pageViewer = new FlowDocumentPageViewer();
+        private readonly DocumentPageView page;
         private readonly FlowDocument document = new FlowDocument();
         private readonly Paragraph label = new Paragraph();
         private readonly Paragraph title = new Paragraph();
@@ -64,7 +65,6 @@ namespace FloatLeaf
             FocusVisualStyle = null;
             ClipToBounds = true;
             AutomationProperties.SetAutomationId(scroll, "ReadingScroll");
-            AutomationProperties.SetAutomationId(page, "ReadingPage");
             scroll.IsReadOnly = true;
             scroll.IsUndoEnabled = false;
             scroll.IsDocumentEnabled = false;
@@ -80,13 +80,25 @@ namespace FloatLeaf
                 if (viewport != null) viewport.PanningMode = PanningMode.VerticalOnly;
             };
             scroll.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(OnScrollChanged));
-            page.Stretch = Stretch.None;
-            page.Visibility = Visibility.Collapsed;
+            page = CreatePageView();
+            AutomationProperties.SetAutomationId(page, "ReadingPage");
+            pageViewer.Visibility = Visibility.Collapsed;
+            page.PageConnected += delegate {
+                if (!Paged || pending || paginator == null || page.DocumentPage == null || page.DocumentPage == DocumentPage.Missing) return;
+                // Native selection can continue onto an adjacent page during a drag.
+                var first = paginator.GetPagePosition(page.DocumentPage) as TextPointer;
+                int anchor = first == null || PageNumber == 0 ? 0 : StableOffset(first);
+                if (pageAnchor != anchor) {
+                    pageAnchor = anchor;
+                    reflowAnchor = anchor;
+                    NotifyPosition();
+                }
+            };
             page.MouseMove += delegate(object sender, MouseEventArgs e) {
-                page.Cursor = NoteAt(e.GetPosition(this), null) == null ? null : Cursors.Hand;
+                page.Cursor = NoteAt(e.GetPosition(this), null) == null ? Cursors.IBeam : Cursors.Hand;
             };
             Children.Add(scroll);
-            Children.Add(page);
+            Children.Add(pageViewer);
             document.TextAlignment = TextAlignment.Left;
             document.Background = Brushes.Transparent;
             label.FontFamily = ReaderStyle.Interface;
@@ -102,13 +114,15 @@ namespace FloatLeaf
             scroll.Document = document;
             notePopup.PlacementTarget = this;
             PreviewMouseLeftButtonDown += OpenNoteAtPointer;
+            InitializeExcerptButton();
             PreviewMouseWheel += delegate { CloseNote(); };
             PreviewKeyDown += delegate(object sender, KeyEventArgs e) {
                 if (e.Key == Key.Escape && notePopup.IsOpen) { CloseNote(); e.Handled = true; }
             };
-            IsVisibleChanged += delegate { if (!IsVisible) CloseNote(); };
+            IsVisibleChanged += delegate { if (!IsVisible) { CloseNote(); ResetExcerpt(); } };
             SizeChanged += delegate {
                 CloseNote();
+                ResetExcerpt();
                 if (pending) ScheduleRestore();
                 else Restore(reflowAnchor, 0);
             };
@@ -118,7 +132,7 @@ namespace FloatLeaf
         {
             if (!SameBrush(document.Foreground, ink)) document.Foreground = ink;
             if (!SameBrush(label.Foreground, muted)) label.Foreground = muted;
-            if (scroll.Opacity != opacity) scroll.Opacity = page.Opacity = opacity;
+            if (scroll.Opacity != opacity) scroll.Opacity = pageViewer.Opacity = opacity;
         }
 
         private static bool SameBrush(Brush current, Brush next)
@@ -134,6 +148,7 @@ namespace FloatLeaf
         {
             int? anchor = Anchor();
             double fraction = Fraction();
+            ResetExcerpt();
             if (paged != Paged) {
                 if (paged) {
                     // A FlowDocument can have only one active formatter.
@@ -142,16 +157,16 @@ namespace FloatLeaf
                     paginator.IsBackgroundPaginationEnabled = false;
                     document.ColumnWidth = Double.PositiveInfinity;
                     document.PagePadding = PaperMargin;
-                    page.DocumentPaginator = paginator;
+                    pageViewer.Document = document;
                 } else {
-                    page.DocumentPaginator = null;
+                    pageViewer.Document = null;
                     paginator = null;
                     scroll.Document = document;
                 }
                 Paged = paged;
                 Background = paged ? PageHitAreas : Brushes.Transparent;
                 scroll.Visibility = paged ? Visibility.Collapsed : Visibility.Visible;
-                page.Visibility = paged ? Visibility.Visible : Visibility.Collapsed;
+                pageViewer.Visibility = paged ? Visibility.Visible : Visibility.Collapsed;
             }
             document.FontFamily = family;
             document.FontSize = size;
@@ -167,6 +182,7 @@ namespace FloatLeaf
         internal void LoadChapter(string bookLabel, EpubChapter chapter, int? anchor, double fraction)
         {
             CloseNote();
+            ResetExcerpt();
             currentChapter = chapter;
             paragraphs.Clear();
             annotated.Clear();
@@ -286,6 +302,7 @@ namespace FloatLeaf
         internal void ShowMatch(int paragraph, int character, int length)
         {
             if (paragraph < 0 || paragraph >= paragraphs.Count) return;
+            ResetExcerpt();
             ResetMatch();
             matchParagraph = paragraph;
             int end = currentChapter.Paragraphs[paragraph].Length;
@@ -315,11 +332,12 @@ namespace FloatLeaf
 
         private void OpenNoteAtPointer(object sender, MouseButtonEventArgs e)
         {
-            if (Keyboard.Modifiers != ModifierKeys.None) return;
+            if (Keyboard.Modifiers != ModifierKeys.None || excerptButton.IsMouseOver) return;
             Point cursor = e.GetPosition(this);
             EpubNote note = NoteAt(cursor, e.OriginalSource as Run);
             if (note == null) return;
             e.Handled = true;
+            ResetExcerpt();
             ShowNote(note.Text, cursor);
         }
 
@@ -484,6 +502,7 @@ namespace FloatLeaf
         internal bool Turn(int direction)
         {
             CloseNote();
+            ResetExcerpt();
             RestoreNow();
             if (Paged) {
                 if (!ShowPage(PageNumber + direction)) return false;
@@ -511,6 +530,7 @@ namespace FloatLeaf
 
         internal void ChapterEdge(bool end)
         {
+            ResetExcerpt();
             Restore(null, end ? 1 : 0);
         }
 
@@ -518,6 +538,7 @@ namespace FloatLeaf
         {
             if (!Paged && !pending && e.VerticalChange != 0 &&
                 e.ViewportWidthChange == 0 && e.ViewportHeightChange == 0 && e.ExtentHeightChange == 0) {
+                excerptButton.Visibility = Visibility.Collapsed;
                 reflowAnchor = Anchor();
                 NotifyPosition();
             }

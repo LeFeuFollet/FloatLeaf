@@ -20,6 +20,8 @@ namespace FloatLeaf
     internal sealed class ReaderWindow : Window
     {
         private readonly ReaderStore prefs;
+        private readonly ExcerptStore excerpts = new ExcerptStore();
+        private readonly DispatcherTimer excerptFeedback = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         private EpubBook book;
         private string bookPath;
         private int chapter;
@@ -83,11 +85,12 @@ namespace FloatLeaf
             UpdateView();
             saveTimer.Interval = TimeSpan.FromMilliseconds(700);
             saveTimer.Tick += delegate { saveTimer.Stop(); SaveState(); };
+            excerptFeedback.Tick += delegate { excerptFeedback.Stop(); UpdateNavigation(); };
             hoverTimer.Interval = TimeSpan.FromMilliseconds(110);
             hoverTimer.Tick += delegate { UpdateHover(); };
             SourceInitialized += OnSourceInitialized;
             Loaded += delegate { RevealControls(); hoverTimer.Start(); };
-            Closing += delegate { closed = true; saveTimer.Stop(); hoverTimer.Stop(); SaveState(); };
+            Closing += delegate { closed = true; saveTimer.Stop(); hoverTimer.Stop(); excerptFeedback.Stop(); SaveState(); };
             Closed += delegate {
                 if (source != null) {
                     if (hotKeyLabel != null) UnregisterHotKey(source.Handle, ToggleKey);
@@ -210,6 +213,7 @@ namespace FloatLeaf
             var header = new DockPanel { Margin = new Thickness(9, 0, 8, 0), Background = Brushes.Transparent };
             headerSurface.Child = header;
             var tools = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            tools.Children.Add(ButtonFor("NotebookButton", "notebook", "摘抄本 (Ctrl+B)", "Notebook (Ctrl+B)", delegate { TogglePanel("excerpts"); }));
             privacy = ButtonFor("PrivacyButton", "frame", "移开鼠标时隐藏", "Hide when the pointer leaves", delegate {
                 prefs.HoverHide = !prefs.HoverHide;
                 ClosePanel();
@@ -245,10 +249,10 @@ namespace FloatLeaf
         private void BuildArticle()
         {
             reading.PreviewMouseWheel += OnReadingWheel;
-            reading.PreviewMouseLeftButtonDown += delegate(object sender, MouseButtonEventArgs e) {
-                if (Keyboard.Modifiers == ModifierKeys.None && TurnPageAt(e.GetPosition(this).X))
-                    e.Handled = true;
+            reading.PageClicked += delegate(Point point) {
+                if (Keyboard.Modifiers == ModifierKeys.None) TurnPageAt(reading.TranslatePoint(point, this).X);
             };
+            reading.ExcerptRequested += SaveExcerpt;
             reading.PositionChanged += delegate {
                 UpdateNavigation();
                 if (IsLoaded && book != null) QueueSave();
@@ -257,13 +261,27 @@ namespace FloatLeaf
             layout.Children.Add(reading);
         }
 
-        private bool TurnPageAt(double windowX)
+        private void TurnPageAt(double windowX)
         {
-            if (!reading.Paged || !IsReading()) return false;
+            if (!reading.Paged || !IsReading()) return;
             if (windowX <= ActualWidth * .25) TurnPage(-1);
             else if (windowX >= ActualWidth * .75) TurnPage(1);
-            else return false;
-            return true;
+        }
+
+        private string SaveExcerpt(string text)
+        {
+            if (!IsReading() || String.IsNullOrWhiteSpace(text))
+                return ReaderText.Get("请先选中正文。", "Select a passage first.");
+            try {
+                excerpts.Add(bookPath, book.Title, book.Chapters[chapter].Title, text);
+            } catch (Exception error) {
+                return ReaderText.Get("无法保存摘抄。", "Could not save the excerpt. ") + error.Message;
+            }
+            excerptFeedback.Stop();
+            excerptFeedback.Start();
+            UpdateNavigation();
+            RevealControls();
+            return null;
         }
 
         private void OnReadingWheel(object sender, MouseWheelEventArgs e)
@@ -470,6 +488,7 @@ namespace FloatLeaf
 
         private void RenderChapter(int index, double fraction, int? anchor = null)
         {
+            excerptFeedback.Stop();
             chapter = Math.Max(0, Math.Min(index, book.Chapters.Count - 1));
             Title = book.Title + ReaderText.Get(" · 浮页", " · FloatLeaf");
             string label = bookPath == null ? book.Title + ReaderText.Get("  ·  内置试读", "  ·  Sample") : book.Title;
@@ -485,6 +504,10 @@ namespace FloatLeaf
         private void UpdateNavigation()
         {
             if (book == null) return;
+            if (excerptFeedback.IsEnabled) {
+                location.Text = ReaderText.Get("已摘抄", "Excerpt saved");
+                return;
+            }
             string chapters = String.Format("{0} / {1}", chapter + 1, book.Chapters.Count);
             location.Text = reading.Paged ? String.Format(ReaderText.Get("{0}  ·  第 {1} 页", "{0}  ·  Page {1}"), chapters, reading.PageNumber + 1) : chapters;
         }
@@ -508,7 +531,7 @@ namespace FloatLeaf
 
         private void TogglePanel(string name)
         {
-            if (name != "settings" && book == null) return;
+            if (name != "settings" && name != "excerpts" && book == null) return;
             if (panelName == name) { ClosePanel(); return; }
             ShowPanel(name);
         }
@@ -516,12 +539,23 @@ namespace FloatLeaf
         private void ShowPanel(string name)
         {
             ClearNotice();
+            List<ExcerptStore.BookGroup> notebook = null;
+            if (name == "excerpts") {
+                try { notebook = excerpts.Read(); }
+                catch (Exception error) {
+                    ClosePanel();
+                    ShowNotice(ReaderText.Get("无法打开摘抄本。", "Could not open the notebook. ") + error.Message);
+                    return;
+                }
+            }
             if (panelName == "search" && name != "search" && !visitingMatch) EndSearch();
             overlay.Children.Clear();
             panelName = name;
             FrameworkElement panel;
             if (name == "settings") {
                 panel = ReaderPanels.Appearance(prefs, PreferencesChanged, ClosePanel, hotKeyLabel);
+            } else if (name == "excerpts") {
+                panel = ReaderPanels.Excerpts(notebook, bookPath, book != null, ClosePanel);
             } else if (name == "search") {
                 panel = SearchPanel();
             } else {
@@ -621,6 +655,7 @@ namespace FloatLeaf
                     case Key.O: ChooseFile(); break;
                     case Key.D: TogglePanel("contents"); break;
                     case Key.F: TogglePanel("search"); break;
+                    case Key.B: TogglePanel("excerpts"); break;
                     case Key.Home: GoHome(); break;
                     case Key.OemComma: TogglePanel("settings"); break;
                     case Key.T: TogglePin(); break;
@@ -688,7 +723,7 @@ namespace FloatLeaf
             NativeRect rect;
             if (!GetCursorPos(out mouse) || !GetWindowRect(source.Handle, out rect)) return;
             bool inside = mouse.X >= rect.Left && mouse.X < rect.Right && mouse.Y >= rect.Top && mouse.Y < rect.Bottom;
-            bool editing = panelName != null || dialogOpen || dragging || reading.NoteOpen || notice.Visibility == Visibility.Visible;
+            bool editing = panelName != null || dialogOpen || dragging || reading.SelectionInProgress || reading.NoteOpen || notice.Visibility == Visibility.Visible;
             bool away = !inside && !editing && DateTime.UtcNow >= showControlsUntil;
             double opacity = away && prefs.HoverHide ? 0 : 1;
             if (Opacity != opacity) Opacity = opacity;

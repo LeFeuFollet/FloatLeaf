@@ -47,6 +47,7 @@ namespace FloatLeaf
             {
                 case "open": data = "M3,9 V6 Q3,4.5 4.5,4.5 H9 L11,7 H19.5 Q21,7 21,8.5 V10 M3,10 H22 L19.5,19 H4 Z"; break;
                 case "shelf": data = "M3,4 H7 V20 H3 Z M9,4 H13 V20 H9 Z M15,6 L18.5,5 L22,19 L18.5,20 Z"; break;
+                case "notebook": data = "M6,3.5 H19 Q20,3.5 20,5 V20.5 H6 Q4,20.5 4,18.5 V5.5 Q4,3.5 6,3.5 Z M8,4 V20 M12,4 V11 L14,9.5 L16,11 V4"; break;
                 case "search": data = "M16,10.5 A6.5,6.5 0 1 1 3,10.5 A6.5,6.5 0 1 1 16,10.5 M14.5,15 L21,21.5"; break;
                 case "return": data = "M9,5 L3,11 L9,17 M4,11 H15 Q20,11 20,16 V19"; break;
                 case "pin": data = "M7.8,3.5 H16.2 V5 L15.3,5.6 V9.7 Q15.3,11.5 18.2,13.2 V14.7 H5.8 V13.2 Q8.7,11.5 8.7,9.7 V5.6 L7.8,5 Z M12,14.7 V21"; break;
