@@ -1,6 +1,6 @@
 <picture>
   <source media="(max-width: 600px)" srcset="docs/reading-preview-mobile.png">
-  <img src="docs/reading-preview.png" alt="FloatLeaf 浮页。黑底灰字的阅读窗口里，法老号正驶回马赛港。">
+  <img src="docs/reading-preview.png" alt="FloatLeaf 浮页，正在阅读《基督山伯爵》第一章。">
 </picture>
 
 <p align="center">
@@ -8,52 +8,58 @@
   <sub>Windows 10 / 11 &nbsp;·&nbsp; .NET Framework 4.8</sub>
 </p>
 
-浮页是一个可以置顶的 Windows EPUB 阅读器。解压后双击 `FloatLeaf.exe`，把书拖进窗口就能读。
+浮页是 Windows 上的 EPUB 阅读器，可以把阅读窗口置顶。解压后双击 `FloatLeaf.exe`，把电子书拖进窗口。
 
-## 移开鼠标，隐藏书窗
+<a name="移开鼠标隐藏书窗"></a>
 
-打开「移开鼠标时隐藏」，指针离开时书窗隐去，移回来就能接着读。
+## 自动隐藏
+
+点顶栏的方框开启自动隐藏。鼠标移出时，阅读窗口会隐藏，移回原来的位置就会出现。
 
 <p align="center">
-  <img src="docs/hover-hide.gif" width="740" alt="《基督山伯爵》的书窗盖住编辑器里的一部分文字。鼠标移开，「摸鱼」和「就摸」交替排列的六行字完整露出来。">
+  <img src="docs/hover-hide.gif" width="740" alt="鼠标移开后，底下编辑器里的六行字完整露出。移回原处，《基督山伯爵》的书页重新出现。">
 </p>
 
-## 单独调节底色和字迹
+## 透明度
 
-背景调到 0%，只留下文字。字迹的深浅也可以单独调。
+背景和文字的透明度可以分开调。把设置里的「背景不透明度」拉到 0%，书里的文字就直接浮在其他窗口上。
 
 <p align="center">
-  <img src="docs/opacity.gif" width="740" alt="书窗底色从 100% 降到 0%，透出底下的笔记。接着文字也从 100% 淡到 0%。">
+  <img src="docs/opacity.gif" width="740" alt="背景不透明度从 100% 降到 0%，露出底下的编辑器。随后文字不透明度也从 100% 降到 0%。">
 </p>
 
-## 在正文旁读注释
+## 脚注
 
-点「士麦那」旁的上标，就能看到这座港口今天的名字。点回正文，继续往下读。
+点正文里的上标，脚注就在旁边展开。再点一下正文就能收起。
 
 <p align="center">
-  <img src="docs/inline-note.gif" width="740" alt="点击士麦那旁的上标，弹出注释，说明这座港口今天叫伊兹密尔。">
+  <img src="docs/inline-note.gif" width="740" alt="点「士麦那」旁的上标，脚注显示这座港口现在叫伊兹密尔。">
 </p>
 
-## 摘抄
+## 摘抄本
 
-拖选一句话，松开后点「摘抄」存进摘抄本，或点「复制」贴到别处。按 `Ctrl+B` 打开摘抄本，点一句摘下的话，回到书里读它的上下文。
+选中一段文字后松开鼠标，点「摘抄」保存，或点「复制」放进剪贴板。
+
+按 `Ctrl+B` 打开摘抄本。摘抄按书归类，点其中一条就会跳回原文，高亮当时选中的那段文字。
 
 <p align="center">
-  <img src="docs/excerpts.gif" width="740" alt="拖选《基督山伯爵》中的一句话，松开后出现「摘抄」和「复制」。保存后在摘抄本点这句话，阅读窗口回到原文并高亮。">
+  <img src="docs/excerpts.gif" width="740" alt="从《基督山伯爵》摘下「守护圣母院的瞭望哨打出了信号」。点开这条摘抄，书页回到第一章并标出原句。">
 </p>
 
-## 搜前文，也搜后文
+## 书内搜索
 
-**向前搜索**　按 `Ctrl+F` 找读过的段落。点结果回看，按 `Alt+←` 回到刚才读的位置。
+按 `Ctrl+F` 打开搜索，可以从当前阅读位置向前或向后找。
+
+**向前搜索**直接列出前文中匹配的段落。点一条跳到原文，按 `Alt+←` 回到搜索前的位置。
 
 <p align="center">
-  <img src="docs/search-earlier.gif" width="740" alt="在第二章向前搜「领港员」，回看第一章法老号进港的一段，再返回原处。">
+  <img src="docs/search-earlier.gif" width="740" alt="从第二章向前搜「领港员」，点结果回看第一章法老号进港的段落，再返回第二章。">
 </p>
 
-**向后搜索**　找还没读到的段落。点一次结果，展开章名和正文预览。再点同一条，跳到那一段。
+**向后搜索**默认只列出结果编号。点一次看章名和正文预览，再点同一条才会跳到原文。
 
 <p align="center">
-  <img src="docs/search-demo.gif" width="740" alt="在第一章向后搜「楼梯」。第一次点击预览唐泰斯回家的一段，第二次跳到第二章原文。">
+  <img src="docs/search-demo.gif" width="740" alt="从第一章向后搜「楼梯」。点一次结果预览唐泰斯回家的段落，再点一次跳到第二章。">
 </p>
 
 ---
