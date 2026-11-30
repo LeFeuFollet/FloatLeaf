@@ -1,4 +1,6 @@
 using System;
+using System.Runtime.InteropServices;
+using System.Security;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -11,10 +13,14 @@ namespace FloatLeaf
 {
     internal sealed partial class ReaderContent
     {
-        internal event Func<string, string> ExcerptRequested;
+        internal event Func<string, int, int, string> ExcerptRequested;
+        internal event Action TextCopied;
         internal event Action<Point> PageClicked;
 
-        private readonly Button excerptButton = new Button();
+        private readonly Border selectionBar = new Border();
+        private readonly Button excerptButton = SelectionButton("SaveExcerpt");
+        private readonly Button copyButton = SelectionButton("CopySelection");
+        private Point selectionPoint;
         private Point? pressPoint;
         private bool dragged, selectingWords;
 
@@ -44,43 +50,70 @@ namespace FloatLeaf
             return (DocumentPageView)pageViewer.Template.FindName("ReadingPageView", pageViewer);
         }
 
-        private void InitializeExcerptButton()
+        private static Button SelectionButton(string id)
         {
-            excerptButton.HorizontalAlignment = HorizontalAlignment.Left;
-            excerptButton.VerticalAlignment = VerticalAlignment.Top;
-            excerptButton.Background = ReaderStyle.Brush("#303135", 1);
-            excerptButton.Foreground = Brushes.WhiteSmoke;
-            excerptButton.Padding = new Thickness(12, 4, 12, 4);
-            excerptButton.FontFamily = ReaderStyle.Interface;
-            excerptButton.FontSize = 13;
-            excerptButton.Cursor = Cursors.Hand;
-            excerptButton.Focusable = false;
+            var button = new Button {
+                Foreground = Brushes.WhiteSmoke, Padding = new Thickness(10, 4, 10, 4),
+                FontFamily = ReaderStyle.Interface, FontSize = 13, Cursor = Cursors.Hand, Focusable = false
+            };
             var frame = new FrameworkElementFactory(typeof(Border));
-            frame.SetValue(Border.CornerRadiusProperty, new CornerRadius(4));
-            frame.SetValue(Border.BorderBrushProperty, Brushes.DimGray);
-            frame.SetValue(Border.BorderThicknessProperty, new Thickness(1));
-            frame.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+            frame.Name = "Surface";
+            frame.SetValue(Border.CornerRadiusProperty, new CornerRadius(3));
+            frame.SetValue(Border.BackgroundProperty, Brushes.Transparent);
             frame.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Control.PaddingProperty));
             frame.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
-            excerptButton.Template = new ControlTemplate(typeof(Button)) { VisualTree = frame };
-            AutomationProperties.SetAutomationId(excerptButton, "SaveExcerpt");
-            excerptButton.Visibility = Visibility.Collapsed;
+            var template = new ControlTemplate(typeof(Button)) { VisualTree = frame };
+            var hover = new Trigger { Property = IsMouseOverProperty, Value = true };
+            hover.Setters.Add(new Setter(Border.BackgroundProperty, ReaderStyle.Brush("#47484C", 1), "Surface"));
+            template.Triggers.Add(hover);
+            button.Template = template;
+            AutomationProperties.SetAutomationId(button, id);
+            return button;
+        }
+
+        private void InitializeSelectionBar()
+        {
+            selectionBar.HorizontalAlignment = HorizontalAlignment.Left;
+            selectionBar.VerticalAlignment = VerticalAlignment.Top;
+            selectionBar.Background = ReaderStyle.Brush("#303135", 1);
+            selectionBar.BorderBrush = Brushes.DimGray;
+            selectionBar.BorderThickness = new Thickness(1);
+            selectionBar.CornerRadius = new CornerRadius(4);
+            selectionBar.Visibility = Visibility.Collapsed;
+            var actions = new StackPanel { Orientation = Orientation.Horizontal };
+            actions.Children.Add(excerptButton);
+            actions.Children.Add(new Border { Width = 1, Height = 13, Background = Brushes.DimGray });
+            actions.Children.Add(copyButton);
+            selectionBar.Child = actions;
+            Children.Add(selectionBar);
             excerptButton.Click += delegate {
-                string text = SelectedBodyText();
-                string error = text != null && ExcerptRequested != null ? ExcerptRequested(text) : null;
-                if (error != null) {
-                    Point position = new Point(excerptButton.Margin.Left, excerptButton.Margin.Top);
-                    PlaceExcerptButton(ReaderText.Get("保存失败，点此重试", "Save failed · Retry"), position);
-                    excerptButton.ToolTip = error;
-                    return;
+                TextPointer start;
+                string text = SelectedBodyText(out start);
+                if (text != null && ExcerptRequested != null) {
+                    int paragraph, offset;
+                    LocateText(start, out paragraph, out offset);
+                    string error = ExcerptRequested(text, paragraph, offset);
+                    if (error != null) {
+                        OfferRetry(excerptButton, ReaderText.Get("重试摘抄", "Retry save"), error);
+                        return;
+                    }
                 }
                 ResetExcerpt();
             };
-            Children.Add(excerptButton);
+            copyButton.Click += delegate {
+                string text = SelectedBodyText();
+                if (text != null) {
+                    try { Clipboard.SetText(text, TextDataFormat.UnicodeText); }
+                    catch (ExternalException error) { OfferCopyRetry(error); return; }
+                    catch (SecurityException error) { OfferCopyRetry(error); return; }
+                    if (TextCopied != null) TextCopied();
+                }
+                ResetExcerpt();
+            };
 
             PreviewMouseLeftButtonDown += delegate(object sender, MouseButtonEventArgs e) {
-                if (excerptButton.IsMouseOver) return;
-                excerptButton.Visibility = Visibility.Collapsed;
+                if (selectionBar.IsMouseOver) return;
+                selectionBar.Visibility = Visibility.Collapsed;
                 pressPoint = e.GetPosition(this);
                 dragged = false;
                 selectingWords = e.ClickCount > 1 || Keyboard.Modifiers == ModifierKeys.Shift;
@@ -90,10 +123,10 @@ namespace FloatLeaf
             }), true);
             // Read the native selection after the text editor processes button-up.
             AddHandler(Mouse.MouseUpEvent, new MouseButtonEventHandler(EndSelectionGesture), true);
-            PreviewMouseWheel += delegate { excerptButton.Visibility = Visibility.Collapsed; };
-            PreviewKeyDown += delegate { excerptButton.Visibility = Visibility.Collapsed; };
+            PreviewMouseWheel += delegate { selectionBar.Visibility = Visibility.Collapsed; };
+            PreviewKeyDown += delegate { selectionBar.Visibility = Visibility.Collapsed; };
             LostKeyboardFocus += delegate {
-                if (!IsKeyboardFocusWithin) excerptButton.Visibility = Visibility.Collapsed;
+                if (!IsKeyboardFocusWithin) selectionBar.Visibility = Visibility.Collapsed;
             };
             scroll.IsInactiveSelectionHighlightEnabled = true;
         }
@@ -112,7 +145,7 @@ namespace FloatLeaf
             bool wasDrag = dragged || MovedFromPress(point);
             pressPoint = null;
             if (wasDrag || selectingWords) {
-                if (SelectedBodyText() != null) ShowExcerptButton(point);
+                if (SelectedBodyText() != null) ShowSelectionBar(point);
             } else if (Paged && Keyboard.Modifiers == ModifierKeys.None && PageClicked != null) {
                 PageClicked(point);
             }
@@ -120,38 +153,65 @@ namespace FloatLeaf
 
         internal string SelectedBodyText()
         {
+            TextPointer start;
+            return SelectedBodyText(out start);
+        }
+
+        private string SelectedBodyText(out TextPointer start)
+        {
+            start = null;
             TextSelection selection = ActiveSelection;
             if (currentChapter == null || selection == null || selection.IsEmpty) return null;
-            TextPointer start = selection.Start, end = selection.End;
+            start = selection.Start;
+            TextPointer end = selection.End;
             if (start.CompareTo(body.ContentStart) < 0) start = body.ContentStart;
             if (end.CompareTo(body.ContentEnd) > 0) end = body.ContentEnd;
-            if (start.CompareTo(end) >= 0) return null;
+            // A selection can begin between paragraphs or at a formatting boundary.
+            while (start != null && start.CompareTo(end) < 0 &&
+                start.GetPointerContext(LogicalDirection.Forward) != TextPointerContext.Text)
+                start = start.GetNextContextPosition(LogicalDirection.Forward);
+            if (start == null || start.CompareTo(end) >= 0) return null;
             string text = new TextRange(start, end).Text.TrimEnd('\r', '\n');
             return String.IsNullOrWhiteSpace(text) ? null : text;
         }
 
-        private void ShowExcerptButton(Point point)
+        private void OfferCopyRetry(Exception error)
         {
-            PlaceExcerptButton(ReaderText.Get("摘抄", "Save excerpt"), new Point(point.X, point.Y + 8));
+            OfferRetry(copyButton, ReaderText.Get("重试复制", "Retry copy"), error.Message);
         }
 
-        private void PlaceExcerptButton(string label, Point position)
+        private void OfferRetry(Button button, string label, string error)
         {
-            excerptButton.ToolTip = null;
-            excerptButton.Content = label;
-            excerptButton.Margin = new Thickness(0);
-            excerptButton.Visibility = Visibility.Visible;
-            excerptButton.Measure(new Size(Double.PositiveInfinity, Double.PositiveInfinity));
-            Size size = excerptButton.DesiredSize;
-            double x = Math.Max(0, Math.Min(position.X, ActualWidth - size.Width));
-            double y = position.Y + size.Height <= ActualHeight ? position.Y : position.Y - size.Height - 16;
-            excerptButton.Margin = new Thickness(x, Math.Max(0, Math.Min(y, ActualHeight - size.Height)), 0, 0);
+            button.Content = label;
+            button.ToolTip = error;
+            PlaceSelectionBar();
+        }
+
+        private void ShowSelectionBar(Point point)
+        {
+            selectionPoint = point;
+            excerptButton.Content = ReaderText.Get("摘抄", "Save excerpt");
+            copyButton.Content = ReaderText.Get("复制", "Copy");
+            excerptButton.ToolTip = copyButton.ToolTip = null;
+            selectionBar.Visibility = Visibility.Visible;
+            PlaceSelectionBar();
+        }
+
+        private void PlaceSelectionBar()
+        {
+            selectionBar.Margin = new Thickness(0);
+            selectionBar.Measure(new Size(Double.PositiveInfinity, Double.PositiveInfinity));
+            Size size = selectionBar.DesiredSize;
+            double x = Math.Max(0, Math.Min(selectionPoint.X, ActualWidth - size.Width));
+            double y = selectionPoint.Y + 8;
+            if (y + size.Height > ActualHeight) y = selectionPoint.Y - size.Height - 8;
+            selectionBar.Margin = new Thickness(x, Math.Max(0, Math.Min(y, ActualHeight - size.Height)), 0, 0);
         }
 
         private void ResetExcerpt()
         {
             pressPoint = null;
-            excerptButton.Visibility = Visibility.Collapsed;
+            selectionBar.Visibility = Visibility.Collapsed;
             var selection = ActiveSelection;
             if (selection != null && !selection.IsEmpty) selection.Select(selection.Start, selection.Start);
         }

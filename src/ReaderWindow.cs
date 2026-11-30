@@ -22,6 +22,7 @@ namespace FloatLeaf
         private readonly ReaderStore prefs;
         private readonly ExcerptStore excerpts = new ExcerptStore();
         private readonly DispatcherTimer excerptFeedback = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        private string selectionFeedback;
         private EpubBook book;
         private string bookPath;
         private int chapter;
@@ -253,6 +254,7 @@ namespace FloatLeaf
                 if (Keyboard.Modifiers == ModifierKeys.None) TurnPageAt(reading.TranslatePoint(point, this).X);
             };
             reading.ExcerptRequested += SaveExcerpt;
+            reading.TextCopied += delegate { ShowSelectionFeedback(ReaderText.Get("已复制", "Copied")); };
             reading.PositionChanged += delegate {
                 UpdateNavigation();
                 if (IsLoaded && book != null) QueueSave();
@@ -268,20 +270,26 @@ namespace FloatLeaf
             else if (windowX >= ActualWidth * .75) TurnPage(1);
         }
 
-        private string SaveExcerpt(string text)
+        private string SaveExcerpt(string text, int paragraph, int offset)
         {
             if (!IsReading() || String.IsNullOrWhiteSpace(text))
                 return ReaderText.Get("请先选中正文。", "Select a passage first.");
             try {
-                excerpts.Add(bookPath, book.Title, book.Chapters[chapter].Title, text);
+                excerpts.Add(bookPath, book.Title, book.Chapters[chapter].Title, text, chapter, paragraph, offset);
             } catch (Exception error) {
                 return ReaderText.Get("无法保存摘抄。", "Could not save the excerpt. ") + error.Message;
             }
+            ShowSelectionFeedback(ReaderText.Get("已摘抄", "Excerpt saved"));
+            return null;
+        }
+
+        private void ShowSelectionFeedback(string message)
+        {
+            selectionFeedback = message;
             excerptFeedback.Stop();
             excerptFeedback.Start();
             UpdateNavigation();
             RevealControls();
-            return null;
         }
 
         private void OnReadingWheel(object sender, MouseWheelEventArgs e)
@@ -475,6 +483,39 @@ namespace FloatLeaf
             QueueSave();
         }
 
+        private async void VisitExcerpt(ExcerptStore.BookGroup group, ExcerptStore.Entry entry)
+        {
+            int request = ++openRequest;
+            UIElement notebook = overlay.Children[0];
+            EpubBook target = String.Equals(bookPath, group.BookPath, StringComparison.OrdinalIgnoreCase) ? book : null;
+            ExcerptLocation passage;
+            string error = null;
+            try {
+                if (target == null) target = group.BookPath == null ? App.Sample() :
+                    await Task.Run(() => EpubBook.Load(group.BookPath));
+                passage = await Task.Run(() => ExcerptLocation.Find(target, entry));
+                if (passage == null)
+                    error = ReaderText.Get("无法确定这条摘抄在原书中的位置。", "The original passage could not be identified.");
+            } catch (Exception ex) {
+                passage = null;
+                error = ex is FileNotFoundException || ex is DirectoryNotFoundException
+                    ? ReaderText.Get("找不到这本书，请确认书架里的 EPUB 仍在原位置。", "The EPUB could not be found at its bookshelf location.")
+                    : ReaderText.Get("无法打开原文。", "Could not open the original passage. ") + ex.Message;
+            }
+            if (closed || request != openRequest || !overlay.Children.Contains(notebook)) return;
+            if (error != null) { ShowNotice(error); return; }
+
+            bool sameChapter = target == book && chapter == passage.Chapter;
+            RememberPosition();
+            EndSearch();
+            book = target;
+            bookPath = group.BookPath;
+            ClosePanel();
+            if (!sameChapter) RenderChapter(passage.Chapter, 0);
+            reading.ShowPassage(passage.Paragraph, passage.Offset, passage.EndParagraph, passage.EndOffset);
+            QueueSave();
+        }
+
         private void ApplyReadingLayout()
         {
             if (displayedSize == prefs.FontSize && displayedChineseFont == prefs.ChineseFontId &&
@@ -505,7 +546,7 @@ namespace FloatLeaf
         {
             if (book == null) return;
             if (excerptFeedback.IsEnabled) {
-                location.Text = ReaderText.Get("已摘抄", "Excerpt saved");
+                location.Text = selectionFeedback;
                 return;
             }
             string chapters = String.Format("{0} / {1}", chapter + 1, book.Chapters.Count);
@@ -555,7 +596,7 @@ namespace FloatLeaf
             if (name == "settings") {
                 panel = ReaderPanels.Appearance(prefs, PreferencesChanged, ClosePanel, hotKeyLabel);
             } else if (name == "excerpts") {
-                panel = ReaderPanels.Excerpts(notebook, bookPath, book != null, ClosePanel);
+                panel = ReaderPanels.Excerpts(notebook, bookPath, book != null, VisitExcerpt, ClosePanel);
             } else if (name == "search") {
                 panel = SearchPanel();
             } else {
@@ -662,8 +703,8 @@ namespace FloatLeaf
                     default: return;
                 }
             } else if (Keyboard.Modifiers == ModifierKeys.Alt && (e.Key == Key.Left || e.SystemKey == Key.Left) && visitingMatch) ReturnToOrigin();
-            else if (e.Key == Key.Escape && panelName != null) ClosePanel();
             else if (e.Key == Key.Escape && notice.Visibility == Visibility.Visible) ClearNotice();
+            else if (e.Key == Key.Escape && panelName != null) ClosePanel();
             else if (IsReading() && Keyboard.Modifiers == ModifierKeys.None) {
                 switch (e.Key) {
                     case Key.Left: case Key.PageUp: TurnPage(-1); break;

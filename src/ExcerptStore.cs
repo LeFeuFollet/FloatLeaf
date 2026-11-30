@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -20,6 +21,7 @@ namespace FloatLeaf
         {
             public string ChapterTitle { get; internal set; }
             public string Text { get; internal set; }
+            internal int ChapterIndex = -1, ParagraphIndex = -1, Offset = -1;
         }
 
         private readonly string storagePath;
@@ -42,14 +44,33 @@ namespace FloatLeaf
                 Title = (string)book.Attribute("title"),
                 Entries = book.Elements("excerpt").Select(excerpt => new Entry {
                     ChapterTitle = (string)excerpt.Attribute("chapter"),
-                    Text = excerpt.Value
+                    Text = excerpt.Value,
+                    ChapterIndex = ReadIndex(excerpt, "chapterIndex"),
+                    ParagraphIndex = ReadIndex(excerpt, "paragraph"),
+                    Offset = ReadIndex(excerpt, "offset")
                 }).ToList()
             }).ToList();
         }
 
-        internal void Add(string bookPath, string bookTitle, string chapterTitle, string text)
+        private static int ReadIndex(XElement item, string name)
+        {
+            int index;
+            return Int32.TryParse((string)item.Attribute(name), NumberStyles.None, CultureInfo.InvariantCulture, out index)
+                ? index : -1;
+        }
+
+        internal void Add(string bookPath, string bookTitle, string chapterTitle, string text,
+            int chapterIndex = -1, int paragraphIndex = -1, int offset = -1)
         {
             if (String.IsNullOrWhiteSpace(text)) throw new ArgumentException("Empty excerpt.", "text");
+            var entry = new XElement("excerpt", new XAttribute("chapter", chapterTitle), text);
+            if (chapterIndex != -1 || paragraphIndex != -1 || offset != -1) {
+                if (chapterIndex < 0 || paragraphIndex < 0 || offset < 0)
+                    throw new ArgumentOutOfRangeException("offset", "An excerpt location must contain all three coordinates.");
+                entry.SetAttributeValue("chapterIndex", chapterIndex);
+                entry.SetAttributeValue("paragraph", paragraphIndex);
+                entry.SetAttributeValue("offset", offset);
+            }
             string key = bookPath == null ? null : Path.GetFullPath(bookPath);
             using (var gate = new Mutex(false, @"Local\FloatLeaf.Excerpts"))
             {
@@ -70,7 +91,7 @@ namespace FloatLeaf
                     else group.Remove();
 
                     group.SetAttributeValue("title", bookTitle);
-                    group.AddFirst(new XElement("excerpt", new XAttribute("chapter", chapterTitle), text));
+                    group.AddFirst(entry);
                     root.AddFirst(group);
                     WriteDocument(root);
                 }

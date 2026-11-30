@@ -29,12 +29,13 @@ namespace FloatLeaf
         private readonly List<Run> searchSplits = new List<Run>();
         private readonly Popup notePopup = new Popup { AllowsTransparency = true, StaysOpen = false, Placement = PlacementMode.RelativePoint };
         private EpubChapter currentChapter;
-        private int matchParagraph = -1, matchStart, matchEnd;
+        private int matchParagraph = -1, matchLastParagraph = -1, matchStart, matchEnd;
         private DynamicDocumentPaginator paginator;
         private int pageAnchor;
         private int? reflowAnchor;
         private int? pendingAnchor;
         private double pendingFraction;
+        private bool pendingPassageContext;
         private bool pending;
         private DispatcherOperation scheduled;
 
@@ -114,7 +115,7 @@ namespace FloatLeaf
             scroll.Document = document;
             notePopup.PlacementTarget = this;
             PreviewMouseLeftButtonDown += OpenNoteAtPointer;
-            InitializeExcerptButton();
+            InitializeSelectionBar();
             PreviewMouseWheel += delegate { CloseNote(); };
             PreviewKeyDown += delegate(object sender, KeyEventArgs e) {
                 if (e.Key == Key.Escape && notePopup.IsOpen) { CloseNote(); e.Handled = true; }
@@ -188,7 +189,7 @@ namespace FloatLeaf
             annotated.Clear();
             mappedPage = null;
             searchSplits.Clear();
-            matchParagraph = -1;
+            matchParagraph = matchLastParagraph = -1;
             label.Inlines.Clear();
             label.Inlines.Add(new Run(bookLabel));
             title.Inlines.Clear();
@@ -229,12 +230,15 @@ namespace FloatLeaf
 
         private void AddText(Paragraph paragraph, int index, string text, int start, int end, EpubNote note)
         {
+            bool inRange = index >= matchParagraph && index <= matchLastParagraph;
+            int from = index == matchParagraph ? matchStart : 0;
+            int until = index == matchLastParagraph ? matchEnd : text.Length;
             for (int pos = start; pos < end; ) {
                 int next = end;
-                bool matched = index == matchParagraph && pos >= matchStart && pos < matchEnd;
-                if (index == matchParagraph) {
-                    if (pos < matchStart) next = Math.Min(end, matchStart);
-                    else if (matched) next = Math.Min(end, matchEnd);
+                bool matched = inRange && pos >= from && pos < until;
+                if (inRange) {
+                    if (pos < from) next = Math.Min(end, from);
+                    else if (matched) next = Math.Min(end, until);
                 }
                 var run = new Run(text.Substring(pos, next - pos));
                 if (note != null) {
@@ -284,9 +288,13 @@ namespace FloatLeaf
 
         internal void GetTextLocation(out int paragraph, out int character)
         {
+            LocateText(AtStableOffset(Anchor() ?? 0), out paragraph, out character);
+        }
+
+        private void LocateText(TextPointer position, out int paragraph, out int character)
+        {
             paragraph = character = 0;
             if (paragraphs.Count == 0) return;
-            TextPointer position = AtStableOffset(Anchor() ?? 0);
             while (paragraph < paragraphs.Count - 1 && paragraphs[paragraph].ContentEnd.CompareTo(position) < 0)
                 paragraph++;
             foreach (Run run in paragraphs[paragraph].Inlines) {
@@ -302,23 +310,30 @@ namespace FloatLeaf
         internal void ShowMatch(int paragraph, int character, int length)
         {
             if (paragraph < 0 || paragraph >= paragraphs.Count) return;
+            int limit = currentChapter.Paragraphs[paragraph].Length;
+            int start = Math.Max(0, Math.Min(character, limit));
+            ShowPassage(paragraph, start, paragraph, start + Math.Min(Math.Max(0, length), limit - start), false);
+        }
+
+        internal void ShowPassage(int paragraph, int start, int lastParagraph, int end, bool showContext = true)
+        {
             ResetExcerpt();
             ResetMatch();
             matchParagraph = paragraph;
-            int end = currentChapter.Paragraphs[paragraph].Length;
-            matchStart = Math.Max(0, Math.Min(character, end));
-            matchEnd = matchStart + Math.Min(Math.Max(0, length), end - matchStart);
-            RenderParagraph(paragraph);
-            Restore(StableOffset(AtCharacter(paragraphs[paragraph], matchStart)), 0);
+            matchStart = start;
+            matchLastParagraph = lastParagraph;
+            matchEnd = end;
+            for (int p = paragraph; p <= lastParagraph; p++) RenderParagraph(p);
+            Restore(StableOffset(AtCharacter(paragraphs[paragraph], start)), 0, showContext);
         }
 
         private void ResetMatch()
         {
-            int prior = matchParagraph;
-            if (prior < 0) return;
-            matchParagraph = -1;
+            int first = matchParagraph, last = matchLastParagraph;
+            if (first < 0) return;
+            matchParagraph = matchLastParagraph = -1;
             searchSplits.Clear();
-            RenderParagraph(prior);
+            for (int p = first; p <= last; p++) RenderParagraph(p);
         }
 
         internal void ClearMatch()
@@ -332,7 +347,7 @@ namespace FloatLeaf
 
         private void OpenNoteAtPointer(object sender, MouseButtonEventArgs e)
         {
-            if (Keyboard.Modifiers != ModifierKeys.None || excerptButton.IsMouseOver) return;
+            if (Keyboard.Modifiers != ModifierKeys.None || selectionBar.IsMouseOver) return;
             Point cursor = e.GetPosition(this);
             EpubNote note = NoteAt(cursor, e.OriginalSource as Run);
             if (note == null) return;
@@ -441,10 +456,11 @@ namespace FloatLeaf
             return ScrollableHeight <= 0 ? 0 : scroll.VerticalOffset / ScrollableHeight;
         }
 
-        private void Restore(int? anchor, double fraction)
+        private void Restore(int? anchor, double fraction, bool showContext = false)
         {
             pendingAnchor = anchor;
             pendingFraction = Math.Max(0, Math.Min(1, fraction));
+            pendingPassageContext = showContext;
             pending = true;
             ScheduleRestore();
         }
@@ -478,7 +494,12 @@ namespace FloatLeaf
                 double offset = pendingFraction * ScrollableHeight;
                 if (position != null) {
                     Rect rect = position.GetCharacterRect(LogicalDirection.Forward);
-                    if (!rect.IsEmpty) offset = pendingAnchor == 0 ? 0 : scroll.VerticalOffset + rect.Top;
+                    if (!rect.IsEmpty) {
+                        double inset = pendingPassageContext ? Math.Min(scroll.ViewportHeight / 4, body.LineHeight * 1.5) : 0;
+                        bool inView = pendingPassageContext && rect.Top >= inset && rect.Bottom <= scroll.ViewportHeight - inset;
+                        offset = inView ? scroll.VerticalOffset : Math.Max(0, scroll.VerticalOffset + rect.Top - inset);
+                        if (pendingAnchor == 0) offset = 0;
+                    }
                 }
                 scroll.ScrollToVerticalOffset(offset);
                 scroll.UpdateLayout();

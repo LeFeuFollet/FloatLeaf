@@ -13,7 +13,7 @@ namespace FloatLeaf
     internal static partial class ReaderPanels
     {
         internal static FrameworkElement Excerpts(IList<ExcerptStore.BookGroup> books,
-            string currentBookPath, bool readingBook, Action close)
+            string currentBookPath, bool readingBook, Action<ExcerptStore.BookGroup, ExcerptStore.Entry> openPassage, Action close)
         {
             var page = Page(ReaderText.Get("摘抄本", "Notebook"), close);
             var body = new DockPanel { Margin = new Thickness(17, 1, 10, 8) };
@@ -30,12 +30,12 @@ namespace FloatLeaf
 
             var current = readingBook ? books.FirstOrDefault(book =>
                 String.Equals(book.BookPath, currentBookPath, StringComparison.OrdinalIgnoreCase)) : null;
-            ShowNotebookView(body, books, current);
+            ShowNotebookView(body, books, current, openPassage);
             return page;
         }
 
         private static void ShowNotebookView(DockPanel body, IList<ExcerptStore.BookGroup> books,
-            ExcerptStore.BookGroup selected)
+            ExcerptStore.BookGroup selected, Action<ExcerptStore.BookGroup, ExcerptStore.Entry> openPassage)
         {
             body.Children.Clear();
             if (selected != null) {
@@ -43,7 +43,7 @@ namespace FloatLeaf
                 var back = ActionButton(body, ReaderText.Get("‹ 书目", "‹ Books"), "ExcerptBooks");
                 back.Margin = new Thickness(0, 0, 9, 0);
                 back.Click += delegate {
-                    ShowNotebookView(body, books, null);
+                    ShowNotebookView(body, books, null, openPassage);
                     body.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
                 };
                 DockPanel.SetDock(back, Dock.Left);
@@ -59,6 +59,12 @@ namespace FloatLeaf
                 var passages = (ItemsControl)XamlReader.Parse(ExcerptList);
                 AutomationProperties.SetName(passages, selected.Title);
                 AutomationProperties.SetAutomationId(passages, "ExcerptEntries");
+                passages.Resources["ExcerptTargetHint"] = ReaderText.Get("回到原文", "Go to passage");
+                passages.AddHandler(Button.ClickEvent, new RoutedEventHandler(delegate(object sender, RoutedEventArgs e) {
+                    var button = e.OriginalSource as Button;
+                    var entry = button == null ? null : button.DataContext as ExcerptStore.Entry;
+                    if (entry != null) openPassage(selected, entry);
+                }));
                 passages.ItemsSource = selected.Entries;
                 body.Children.Add(passages);
                 return;
@@ -90,7 +96,7 @@ namespace FloatLeaf
                 button.Margin = new Thickness(0, 0, 4, 4);
                 AutomationProperties.SetName(button, name + " · " + total.Text);
                 button.Click += delegate {
-                    ShowNotebookView(body, books, book);
+                    ShowNotebookView(body, books, book, openPassage);
                     body.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
                 };
                 rows.Children.Add(button);
@@ -115,13 +121,32 @@ namespace FloatLeaf
   </ControlTemplate></ItemsControl.Template>
   <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
   <ItemsControl.ItemTemplate><DataTemplate>
-    <Border BorderBrush='{DynamicResource PanelEdge}' BorderThickness='0,0,0,1' Padding='0,4,2,10' Margin='0,0,6,7'>
+    <Button AutomationProperties.AutomationId='OpenExcerpt' AutomationProperties.Name='{Binding Text}'
+            AutomationProperties.HelpText='{DynamicResource ExcerptTargetHint}' ToolTip='{DynamicResource ExcerptTargetHint}'
+            HorizontalContentAlignment='Stretch' Margin='0,0,6,5' Cursor='Hand' FocusVisualStyle='{x:Null}'>
+      <Button.Template><ControlTemplate TargetType='Button'>
+        <Border x:Name='row' Background='Transparent' BorderBrush='{DynamicResource PanelEdge}'
+                BorderThickness='0,0,0,1' CornerRadius='3' Padding='5,5,5,9'>
+          <ContentPresenter HorizontalAlignment='Stretch'/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='row' Property='Background' Value='#303134'/></Trigger>
+          <Trigger Property='IsKeyboardFocused' Value='True'>
+            <Setter TargetName='row' Property='Background' Value='#303134'/>
+            <Setter TargetName='row' Property='BorderBrush' Value='{DynamicResource PanelMuted}'/>
+          </Trigger>
+          <Trigger Property='IsPressed' Value='True'><Setter TargetName='row' Property='Background' Value='#252629'/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Button.Template>
       <StackPanel>
-        <TextBlock Text='{Binding ChapterTitle}' Foreground='{DynamicResource PanelMuted}' FontSize='11' TextWrapping='Wrap'/>
+        <DockPanel>
+          <TextBlock DockPanel.Dock='Right' Text='→' Foreground='{DynamicResource PanelMuted}' Margin='6,0,0,0'/>
+          <TextBlock Text='{Binding ChapterTitle}' Foreground='{DynamicResource PanelMuted}' FontSize='11' TextWrapping='Wrap'/>
+        </DockPanel>
         <TextBlock Text='{Binding Text}' Foreground='{DynamicResource PanelInk}' FontSize='14' LineHeight='22'
                    Margin='0,3,0,0' TextWrapping='Wrap'/>
       </StackPanel>
-    </Border>
+    </Button>
   </DataTemplate></ItemsControl.ItemTemplate>
 </ItemsControl>";
     }
