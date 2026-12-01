@@ -1,0 +1,33 @@
+name: macOS
+on:
+  push:
+    branches: [main, codex/macos-reader]
+    paths: ['macOS/**', 'src/**', 'assets/fonts/**', '.github/workflows/macos.yml']
+  pull_request:
+    branches: [main]
+    paths: ['macOS/**', 'src/**', 'assets/fonts/**', '.github/workflows/macos.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apple-silicon:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Test EPUB, search and excerpts
+        run: dotnet run --project macOS/Tests/Core/CoreSmoke.csproj -c Release
+      - name: Build disk image
+        run: bash macOS/build.sh arm64
+      - name: Run the packaged reader
+        run: bash macOS/Tests/test-package.sh dist/FloatLeaf-macOS-arm64.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FloatLeaf-macOS-arm64
+          path: dist/FloatLeaf-macOS-arm64.dmg
+          if-no-files-found: error

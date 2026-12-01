@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="stylesheet" href="reader.css">
+  <script src="reader.js" defer></script>
+</head>
+<body>
+  <main id="viewport" aria-label="正文" tabindex="-1">
+    <article id="flow">
+      <header><div id="book-title"></div><h1 id="chapter-title"></h1></header>
+      <div id="paragraphs"></div>
+    </article>
+  </main>
+  <aside id="note" class="popup" role="dialog" hidden>
+    <div class="note-heading"><span id="note-label">注释</span><button id="close-note" type="button" aria-label="关闭">×</button></div>
+    <div id="note-text"></div>
+  </aside>
+  <div id="selection-menu" class="popup" role="group" hidden>
+    <button id="excerpt" type="button">摘抄</button><button id="copy" type="button">复制</button>
+  </div>
+</body>
+</html>

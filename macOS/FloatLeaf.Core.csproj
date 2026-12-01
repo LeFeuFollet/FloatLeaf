@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Core/*.cs" />
+    <Compile Include="../src/EpubBook.cs;../src/EpubNotes.cs;../src/ReaderText.cs;../src/ReaderSearch.cs;../src/ExcerptLocation.cs;../src/ExcerptStore.cs" LinkBase="Shared" />
+  </ItemGroup>
+</Project>
