@@ -19,7 +19,8 @@ resources="$app/Contents/Resources"
 codesign --verify --strict --deep "$app"
 xcrun clang -fobjc-arc "$root/macOS/Tests/Native/ReaderSmoke.m" -framework Cocoa -framework WebKit \
     -L"$bin" -lFloatLeafReader -Wl,-rpath,"$bin" -o "$work/reader-smoke"
-"$work/reader-smoke" "$resources"
+reader_status=0
+"$work/reader-smoke" "$resources" || reader_status=$?
 
 book="$work/package-test.epub"
 dotnet run --no-build -c Release --project "$root/macOS/Tests/Core/CoreSmoke.csproj" -- --write-epub "$book"
@@ -30,8 +31,10 @@ catalog="$work/home/Library/Application Support/FloatLeaf/library.json"
 for ((i=0; i<120; i++)); do
     if ! kill -0 "$pid" 2>/dev/null; then cat "$work/app.log" >&2; exit 1; fi
     if [[ -f "$catalog" ]] && /usr/bin/grep -q '"LastBookId":"[A-F0-9]' "$catalog"; then
+        sleep 2
+        if ! kill -0 "$pid" 2>/dev/null; then cat "$work/app.log" >&2; exit 1; fi
         echo "Packaged app opened the supplied EPUB from a read-only disk image."
-        exit 0
+        exit "$reader_status"
     fi
     sleep 0.5
 done

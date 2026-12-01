@@ -96,7 +96,16 @@ int main(int argc, const char *argv[]) {
         NSDictionary *middle = WaitFor(events, @"position", ^BOOL(NSDictionary *event) {
             return [event[@"paragraph"] intValue] == 20 && [event[@"offset"] intValue] == 3;
         });
-        Require([middle[@"page"] intValue] > 1 && [middle[@"pages"] intValue] > 2, @"The saved passage must be on a later page");
+        NSDictionary *geometry = Evaluate(web,
+            @"(() => { const v = document.querySelector('#viewport'), f = document.querySelector('#flow');"
+             "const target = document.querySelector('[data-index=\"20\"]'), r = document.createRange();"
+             "r.setStart(target.firstChild, 3); r.setEnd(target.firstChild, 4);"
+             "const c = r.getBoundingClientRect(), b = v.getBoundingClientRect(), s = getComputedStyle(f);"
+             "return {paged:document.documentElement.classList.contains('paged'), viewport:[b.x,b.y,b.width,b.height],"
+             "flow:[f.scrollWidth,f.scrollHeight,s.columnCount,s.columnGap], scroll:[v.scrollLeft,v.scrollTop,v.scrollWidth,v.scrollHeight],"
+             "glyph:[c.x,c.y,c.width,c.height], visible:c.width>0 && c.right>b.left && c.left<b.right && c.bottom>b.top && c.top<b.bottom}; })()");
+        Require([middle[@"page"] intValue] > 1 && [middle[@"pages"] intValue] > 2 && [geometry[@"visible"] boolValue],
+                [NSString stringWithFormat:@"Saved passage is off-page: %@; WK layout: %@", middle, geometry]);
         Send(view, @{@"kind": @"go", @"revision": @1, @"paragraph": @0, @"offset": @2, @"highlight": @"甲①乙"});
         WaitFor(events, @"position", ^BOOL(NSDictionary *event) {
             return [event[@"page"] intValue] == 1 && [event[@"offset"] intValue] == 2;
