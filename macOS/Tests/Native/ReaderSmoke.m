@@ -7,6 +7,35 @@ extern void FLReaderDestroy(void *view);
 extern void fl_conceal_window(void *window, int concealed);
 extern int fl_pointer_in_window(void *window);
 
+static __weak WKWebView *testWeb;
+static NSString *lastCommand;
+
+static void PrintLayout(void) {
+    NSString *script =
+        @"(() => { const v=document.querySelector('#viewport'), f=document.querySelector('#flow'), ps=document.querySelectorAll('p[data-index]');"
+         "const box = r => [r.x,r.y,r.width,r.height];"
+         "const glyph = i => { const w=document.createTreeWalker(ps[i],NodeFilter.SHOW_TEXT); let n;"
+         "while((n=w.nextNode())&&!n.length){} if(!n) return null; const r=new Range();"
+         "r.setStart(n,Math.min(i===20?3:0,n.length-1));r.setEnd(n,r.startOffset+1);return box(r.getBoundingClientRect());};"
+         "const measure=() => {const s=getComputedStyle(f);return { viewport:box(v.getBoundingClientRect()),"
+         "scroll:[v.scrollLeft,v.scrollTop,v.scrollWidth,v.scrollHeight],flow:box(f.getBoundingClientRect()),"
+         "inlineHeight:f.style.height,height:s.height,width:s.width,columns:s.columnCount,columnWidth:s.columnWidth,gap:s.columnGap,"
+         "transform:s.transform,first:ps.length&&glyph(0),middle:ps.length>20&&glyph(20),last:ps.length&&glyph(ps.length-1)};};"
+         "const base=measure(); f.style.height=v.clientHeight+'px';const exact=measure();"
+         "f.style.columnCount='auto';f.style.columnWidth=v.clientWidth+'px';const columnWidth=measure();"
+         "document.querySelector('#paragraphs').style.display='contents';"
+         "return {viewport:[innerWidth,innerHeight],ua:navigator.userAgent,paged:document.documentElement.className,"
+         "base,explicitHeight:exact,explicitWidth:columnWidth,flatParagraphs:measure()}; })()";
+    __block BOOL done = NO;
+    [testWeb evaluateJavaScript:script completionHandler:^(id layout, NSError *error) {
+        fprintf(stderr, "WebKit geometry: %s\n", (error.localizedDescription ?: [layout description]).UTF8String);
+        done = YES;
+    }];
+    NSDate *until = [NSDate dateWithTimeIntervalSinceNow:2];
+    while (!done && until.timeIntervalSinceNow > 0)
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+}
+
 static void Require(BOOL ok, NSString *message) {
     if (ok) return;
     fprintf(stderr, "%s\n", message.UTF8String);
@@ -16,7 +45,10 @@ static void Require(BOOL ok, NSString *message) {
 static void WaitUntil(BOOL (^predicate)(void), NSString *check) {
     NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:15];
     while (!predicate()) {
-        Require(deadline.timeIntervalSinceNow > 0, [@"Timed out: " stringByAppendingString:check]);
+        if (deadline.timeIntervalSinceNow <= 0) {
+            PrintLayout();
+            Require(NO, [NSString stringWithFormat:@"Timed out waiting for %@ after %@", check, lastCommand]);
+        }
         NSEvent *event = [NSApp nextEventMatchingMask:NSEventMaskAny
             untilDate:[NSDate dateWithTimeIntervalSinceNow:0.025] inMode:NSDefaultRunLoopMode dequeue:YES];
         if (event) [NSApp sendEvent:event];
@@ -25,6 +57,7 @@ static void WaitUntil(BOOL (^predicate)(void), NSString *check) {
 }
 
 static void Receive(void *context, const char *json) {
+    fprintf(stderr, "WebKit event %s\n", json);
     NSMutableArray *events = (__bridge NSMutableArray *)context;
     NSData *data = [[NSString stringWithUTF8String:json] dataUsingEncoding:NSUTF8StringEncoding];
     NSDictionary *message = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
@@ -47,6 +80,9 @@ static NSDictionary *WaitFor(NSMutableArray *events, NSString *kind, BOOL (^matc
 }
 
 static void Send(void *view, NSDictionary *command) {
+    lastCommand = [NSString stringWithFormat:@"%@ revision %@ paragraph %@ offset %@ atEnd %@",
+                   command[@"kind"], command[@"revision"], command[@"paragraph"], command[@"offset"], command[@"atEnd"]];
+    fprintf(stderr, "Sending %s\n", lastCommand.UTF8String);
     NSData *data = [NSJSONSerialization dataWithJSONObject:command options:0 error:NULL];
     NSString *json = [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
     FLReaderRun(view, json.UTF8String);
@@ -77,6 +113,7 @@ int main(int argc, const char *argv[]) {
         void *view = FLReaderCreate(argv[1], (__bridge void *)events, Receive);
         Require(view != NULL, @"Could not create reader");
         WKWebView *web = (__bridge WKWebView *)view;
+        testWeb = web;
         window.contentView = web;
         [window makeKeyAndOrderFront:nil];
         WaitFor(events, @"ready", nil);
