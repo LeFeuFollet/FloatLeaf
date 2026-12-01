@@ -30,8 +30,8 @@ body { color: var(--ink); font: var(--font-size)/1.65 var(--reading-font); }
 }
 #viewport::-webkit-scrollbar { display: none; }
 #flow { overflow-wrap: anywhere; }
-.paged #viewport { overflow: clip; }
-.paged #flow { height: 100%; column-count: 1; column-gap: var(--gap); column-fill: auto; }
+.paged #viewport { overflow: hidden; }
+.paged #flow { height: var(--page-height); column-width: var(--page-width); column-gap: var(--gap); column-fill: auto; }
 header { break-inside: avoid; margin-bottom: 1em; }
 #book-title { font: 11px/1.5 -apple-system, sans-serif; opacity: .75; margin-bottom: 4px; }
 h1, .chapter-heading { font-size: 1.2em; line-height: 1.35; font-weight: 500; margin: 0; }
