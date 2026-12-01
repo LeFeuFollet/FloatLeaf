@@ -2,6 +2,8 @@
 
 ## 常用快捷键
 
+下表使用 Windows 键名。Mac 上用 `⌘` 代替 `Ctrl`，用 `⌥` 代替 `Alt`。
+
 | 操作 | 快捷键 | 操作 | 快捷键 |
 | --- | --- | --- | --- |
 | 导入 EPUB | `Ctrl+O` | 返回书架 | `Ctrl+Home` |
@@ -10,7 +12,7 @@
 | 切换置顶 | `Ctrl+T` | 全局隐藏或唤回小窗 | `Ctrl+Alt+R` |
 | 打开摘抄本 | `Ctrl+B` | 关闭面板 | `Esc` |
 
-全局快捷键被占用时，浮页会尝试备用组合。打开设置，滑到底部即可查看当前组合。如果那里提示使用任务栏，可以从任务栏最小化或恢复窗口。
+Windows 上全局快捷键被占用时，浮页会尝试备用组合。Mac 上按 `⌘⌥R` 隐藏或唤回，也可以点程序坞里的浮页图标。
 
 ## 搜索前文与后文
 
@@ -50,6 +52,8 @@
 
 ## 从源码构建
 
+### Windows
+
 在装有 .NET Framework 4.8 的 Windows 上，从仓库根目录运行以下 PowerShell 命令。
 
 ```powershell
@@ -57,3 +61,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Package
 ```
 
 根目录生成 `FloatLeaf.exe`，`dist/FloatLeaf-Windows.zip` 包含程序和随附许可证。
+
+### macOS
+
+Apple 芯片的 Mac 使用 `FloatLeaf-macOS-arm64.dmg`，支持 macOS 15 及以上。登录 GitHub，打开最近一次通过的 [macOS 构建](https://github.com/LeFeuFollet/FloatLeaf_epubReader/actions/workflows/macos.yml)，在 **Artifacts** 下载 `FloatLeaf-macOS-arm64`。解压后打开磁盘映像，把浮页拖到「应用程序」。自动构建使用临时签名，尚未经过 Apple 公证。
+
+按 `⌘O` 导入 EPUB，也可以把书拖进阅读窗口。书架、进度、字体和摘抄都在 `~/Library/Application Support/FloatLeaf/`，换 Mac 时可以连同这个文件夹一起迁移。
+
+在 Mac 上安装 .NET 10 SDK 和 Xcode 命令行工具，从仓库根目录运行：
+
+```bash
+bash macOS/build.sh
+```
+
+磁盘映像会写到 `dist/`。默认使用本机签名。分发时可以用 `CODESIGN_IDENTITY` 指定 Developer ID Application 证书，用 `NOTARY_PROFILE` 指定钥匙串里的公证凭据。

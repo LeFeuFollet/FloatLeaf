@@ -4,11 +4,11 @@
 </picture>
 
 <p align="center">
-  <strong><a href="https://github.com/LeFeuFollet/FloatLeaf/releases/latest/download/FloatLeaf-Windows.zip">下载 Windows 便携版 ↓</a></strong><br>
-  <sub>Windows 10 / 11 &nbsp;·&nbsp; .NET Framework 4.8</sub>
+  <strong><a href="https://github.com/LeFeuFollet/FloatLeaf/releases/latest/download/FloatLeaf-Windows.zip">下载 Windows 便携版 ↓</a></strong>
+  &nbsp;·&nbsp; <a href="docs/guide.md#macos">macOS 版</a>
 </p>
 
-浮页是 Windows 上的 EPUB 阅读器，可以把阅读窗口置顶。解压后双击 `FloatLeaf.exe`，把电子书拖进窗口。
+浮页是一个可以置顶的 EPUB 阅读器。把电子书拖进小窗就能读。
 
 <a name="移开鼠标隐藏书窗"></a>
 
@@ -40,7 +40,7 @@
 
 选中一段文字后松开鼠标，点「摘抄」保存，或点「复制」放进剪贴板。
 
-按 `Ctrl+B` 打开摘抄本。摘抄按书归类，点其中一条就会跳回原文，高亮当时选中的那段文字。
+按 `Ctrl+B`（Mac 上按 `⌘B`）打开摘抄本。摘抄按书归类，点其中一条就会跳回原文，高亮当时选中的那段文字。
 
 <p align="center">
   <img src="docs/excerpts.gif" width="740" alt="从《基督山伯爵》摘下「守护圣母院的瞭望哨打出了信号」。点开这条摘抄，书页回到第一章并标出原句。">
@@ -48,7 +48,7 @@
 
 ## 书内搜索
 
-按 `Ctrl+F` 打开搜索，可以从当前阅读位置向前或向后找。
+按 `Ctrl+F`（Mac 上按 `⌘F`）打开搜索，可以从当前阅读位置向前或向后找。
 
 **向前搜索**直接列出前文中匹配的段落。点一条跳到原文，按 `Alt+←` 回到搜索前的位置。
 

@@ -8,3 +8,6 @@
 /obj/
 *.user
 *.suo
+/macOS/**/bin/
+/macOS/**/obj/
+.DS_Store

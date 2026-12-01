@@ -1,0 +1,61 @@
+@font-face { font-family: "Noto Serif SC"; src: url("fonts/NotoSerifSC-Regular.ttf"); }
+@font-face { font-family: "Noto Sans SC"; src: url("fonts/NotoSansSC-Regular.otf"); }
+@font-face { font-family: "LXGW WenKai GB Lite"; src: url("fonts/LXGWWenKaiGBLite-Regular.ttf"); }
+@font-face { font-family: "Zhuque Fangsong (technical preview)"; src: url("fonts/LXGWZhuqueFangsong-Regular.ttf"); }
+@font-face { font-family: "Source Serif 4"; src: url("fonts/SourceSerif4-Regular.otf"); }
+@font-face { font-family: "Crimson Pro"; src: url("fonts/CrimsonPro-Regular.ttf"); }
+@font-face { font-family: "Inter"; src: url("fonts/Inter-Regular.otf"); }
+@font-face { font-family: "Fira Mono"; src: url("fonts/FiraMono-Regular.otf"); }
+:root {
+  --font-size: 19px;
+  --reading-font: Georgia, "Songti SC", serif;
+  --ink: rgb(228 230 227 / .8);
+  --paper: rgb(32 36 33 / .18);
+  --rule: rgb(228 230 227 / .18);
+  --highlight: rgb(228 230 227 / .24);
+  --side: 20px;
+  --gap: 40px;
+}
+* { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: transparent; }
+body { color: var(--ink); font: var(--font-size)/1.65 var(--reading-font); }
+#viewport {
+  position: absolute;
+  inset: 8px var(--side);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline: none;
+  scrollbar-width: none;
+}
+#viewport::-webkit-scrollbar { display: none; }
+#flow { overflow-wrap: anywhere; }
+.paged #viewport { overflow: hidden; }
+.paged #flow { height: var(--page-height); column-width: var(--page-width); column-gap: var(--gap); column-fill: auto; }
+header { break-inside: avoid; margin-bottom: 1em; }
+#book-title { font: 11px/1.5 -apple-system, sans-serif; opacity: .75; margin-bottom: 4px; }
+h1, .chapter-heading { font-size: 1.2em; line-height: 1.35; font-weight: 500; margin: 0; }
+header.with-inline-title { margin-bottom: 0; }
+p.chapter-heading { margin-bottom: 1em; }
+p { white-space: pre-wrap; margin: 0 0 .72em; orphans: 1; widows: 1; }
+sup[role="button"] { font-size: .72em; line-height: 0; cursor: pointer; }
+sup:focus-visible, button:focus-visible { outline: 1px solid currentColor; }
+mark, ::selection { color: var(--ink); background: var(--highlight); }
+.popup {
+  position: fixed;
+  z-index: 1;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  font: 13px/1.5 -apple-system, sans-serif;
+}
+#note { width: max-content; max-width: min(330px, calc(100vw - 16px)); max-height: calc(100% - 16px); overflow: auto; padding: 8px 12px; }
+.note-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+#note-text { font: max(14px, min(var(--font-size), 20px))/1.55 var(--reading-font); white-space: pre-wrap; overflow-wrap: anywhere; }
+button { color: inherit; background: transparent; border: 0; font: inherit; cursor: pointer; }
+#close-note { font-size: 18px; }
+#selection-menu { padding: 2px; -webkit-user-select: none; user-select: none; }
+#selection-menu button { padding: 3px 9px; }
+#selection-menu button + button { border-left: 1px solid var(--rule); }
+button:hover { background: var(--highlight); }
