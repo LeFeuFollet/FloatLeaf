@@ -64,6 +64,6 @@
 
 ---
 
-[使用指南](docs/guide.md) · [从源码构建](docs/guide.md#从源码构建) · [版本记录](https://github.com/LeFeuFollet/FloatLeaf/releases) · [反馈问题](https://github.com/LeFeuFollet/FloatLeaf/issues)
+[使用指南](docs/guide.md) · [从源码构建](docs/guide.md#从源码构建) · [历史版本源码](https://github.com/LeFeuFollet/FloatLeaf/tags) · [反馈问题](https://github.com/LeFeuFollet/FloatLeaf/issues)
 
 源码采用 [MIT 许可证](LICENSE)。[内置字体与许可](assets/fonts/README.md)
