@@ -54,9 +54,13 @@ namespace FloatLeaf
                 }
                 toggle.IsChecked = prefs.HoldReading;
             };
-            toggle.Click += delegate {
-                save(toggle.IsChecked == true, prefs.HoldShortcut, prefs.PreviousShortcut, prefs.NextShortcut);
+            RoutedEventHandler changeMode = delegate {
+                bool enabled = toggle.IsChecked == true;
+                if (enabled != prefs.HoldReading)
+                    save(enabled, prefs.HoldShortcut, prefs.PreviousShortcut, prefs.NextShortcut);
             };
+            toggle.Checked += changeMode;
+            toggle.Unchecked += changeMode;
 
             AddShortcutRow(owner, page, "HoldKey", ReaderText.Get("按住显示", "Hold to show"),
                 () => prefs.HoldShortcut, value => save(prefs.HoldReading, value, prefs.PreviousShortcut, prefs.NextShortcut), report);
