@@ -16,7 +16,8 @@ bin="$app/Contents/MacOS"
 resources="$app/Contents/Resources"
 mkdir -p "$bin" "$resources/fonts" "$root/dist"
 
-dotnet publish "$root/macOS/FloatLeaf.Mac.csproj" -c Release -r "$rid" --self-contained true -o "$bin"
+dotnet publish "$root/macOS/FloatLeaf.Mac.csproj" -c Release -r "$rid" --self-contained true \
+    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=false -o "$bin"
 xcrun clang -arch "$arch" -mmacosx-version-min=15.0 -fobjc-arc -dynamiclib \
     "$root"/macOS/Native/*.m -framework Cocoa -framework WebKit -framework Carbon \
     -install_name @rpath/libFloatLeafReader.dylib -o "$bin/libFloatLeafReader.dylib"
@@ -29,9 +30,13 @@ plutil -lint "$app/Contents/Info.plist"
 identity="${CODESIGN_IDENTITY:--}"
 sign=(--force --sign "$identity")
 if [[ "$identity" != "-" ]]; then sign+=(--timestamp); fi
-while IFS= read -r -d '' lib; do
-    codesign "${sign[@]}" "$lib"
-done < <(find "$bin" -type f -name '*.dylib' -print0)
+while IFS= read -r -d '' item; do
+    if file -b "$item" | grep -q 'Mach-O'; then
+        codesign "${sign[@]}" "$item"
+    else
+        mv "$item" "$resources/"
+    fi
+done < <(find "$bin" -type f ! -name FloatLeaf -print0)
 codesign "${sign[@]}" --options runtime --entitlements "$root/macOS/Entitlements.plist" "$app"
 codesign --verify --deep --strict "$app"
 
