@@ -19,7 +19,7 @@ mkdir -p "$bin" "$resources/fonts" "$root/dist"
 dotnet publish "$root/macOS/FloatLeaf.Mac.csproj" -c Release -r "$rid" --self-contained true \
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=false -o "$bin"
 xcrun clang -arch "$arch" -mmacosx-version-min=15.0 -fobjc-arc -dynamiclib \
-    "$root"/macOS/Native/*.m -framework Cocoa -framework WebKit -framework Carbon \
+    "$root"/macOS/Native/*.m -framework Cocoa -framework WebKit -framework Carbon -framework ApplicationServices \
     -install_name @rpath/libFloatLeafReader.dylib -o "$bin/libFloatLeafReader.dylib"
 cp "$root/macOS/Info.plist" "$app/Contents/"
 cp "$root"/macOS/Resources/* "$resources/"

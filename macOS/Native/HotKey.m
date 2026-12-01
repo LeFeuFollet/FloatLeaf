@@ -1,4 +1,7 @@
 #import <Carbon/Carbon.h>
+#include <stdbool.h>
+
+extern bool fl_reject_reserved_capture(void);
 
 static EventHotKeyRef hotKey;
 static EventHandlerRef handler;
@@ -10,7 +13,7 @@ static OSStatus pressed(EventHandlerCallRef next, EventRef event, void *context)
                                         NULL, sizeof(key), NULL, &key);
     if (result != noErr || key.signature != 'FlLf' || key.id != 1)
         return eventNotHandledErr;
-    toggleReader();
+    if (!fl_reject_reserved_capture()) toggleReader();
     return noErr;
 }
 

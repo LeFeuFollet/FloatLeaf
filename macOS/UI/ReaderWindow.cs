@@ -41,6 +41,7 @@ public sealed partial class ReaderWindow : Window
 
     public ReaderWindow()
     {
+        holdEvent = OnHoldEvent;
         Title = "浮页 · FloatLeaf";
         MinWidth = 322;
         MinHeight = 270;
@@ -119,7 +120,10 @@ public sealed partial class ReaderWindow : Window
         });
         KeyDown += (_, e) => {
             if (e.Key == Key.Escape && view != "read" && book != null) { Read(); e.Handled = true; }
+            else HandleReaderPageKey(e);
         };
+        KeyUp += (_, e) => pressedPageKeys.Remove(e.PhysicalKey);
+        Deactivated += (_, _) => pressedPageKeys.Clear();
         Opened += (_, _) => {
             nativeWindow = TryGetPlatformHandle()?.Handle ?? 0;
             if (prefs.Left is int x && prefs.Top is int y &&
@@ -135,6 +139,8 @@ public sealed partial class ReaderWindow : Window
         SizeChanged += (_, _) => MarkGeometry();
         Closed += (_, _) => {
             closed = true;
+            ResetShortcutRecorder();
+            DisarmHoldReading();
             CancelSearch();
             hoverTimer.Stop();
             saveTimer.Stop();
@@ -142,6 +148,11 @@ public sealed partial class ReaderWindow : Window
             Save();
         };
         hoverTimer.Tick += (_, _) => {
+            if (holdArmed) {
+                titlebar.Opacity = bottom.Opacity = 0;
+                titlebar.IsHitTestVisible = bottom.IsHitTestVisible = false;
+                return;
+            }
             if (nativeWindow == 0 || !IsVisible || WindowState == WindowState.Minimized) return;
             bool inside = fl_pointer_in_window(nativeWindow) != 0;
             bool away = !inside && view == "read" && !dialogOpen && DateTime.UtcNow >= revealUntil;
@@ -188,10 +199,11 @@ public sealed partial class ReaderWindow : Window
         concealed = hide;
     }
 
-    void GrantHoverGrace() { revealUntil = DateTime.UtcNow.AddSeconds(2); Conceal(false); }
+    void GrantHoverGrace() { revealUntil = DateTime.UtcNow.AddSeconds(2); if (!holdArmed) Conceal(false); }
 
     public void Reveal()
     {
+        if (holdArmed) ShowSettings();
         GrantHoverGrace();
         if (!IsVisible) Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
@@ -200,7 +212,8 @@ public sealed partial class ReaderWindow : Window
 
     public void ToggleVisibility()
     {
-        if (IsVisible && !concealed && WindowState != WindowState.Minimized) WindowState = WindowState.Minimized;
+        if (holdArmed) Reveal();
+        else if (IsVisible && !concealed && WindowState != WindowState.Minimized) WindowState = WindowState.Minimized;
         else Reveal();
     }
 
@@ -221,6 +234,7 @@ public sealed partial class ReaderWindow : Window
 
     async Task PickBook()
     {
+        DisarmHoldReading();
         dialogOpen = true;
         try {
             var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions {
@@ -228,11 +242,12 @@ public sealed partial class ReaderWindow : Window
                 FileTypeFilter = [new("EPUB") { Patterns = ["*.epub"], AppleUniformTypeIdentifiers = ["org.idpf.epub-container"] }]
             });
             if (files.FirstOrDefault()?.TryGetLocalPath() is string path) OpenBook(path);
-        } finally { dialogOpen = false; GrantHoverGrace(); }
+        } finally { dialogOpen = false; GrantHoverGrace(); ArmHoldReading(); }
     }
 
     public void OpenBook(string path)
     {
+        DisarmHoldReading();
         Reveal();
         _ = LoadBook(null, path);
     }
@@ -279,14 +294,17 @@ public sealed partial class ReaderWindow : Window
     void Read()
     {
         if (book == null) { ShowLibrary(); return; }
+        ResetShortcutRecorder();
         CancelSearch();
         view = "read";
         panel.IsVisible = false;
         panel.Content = null;
         reader.IsVisible = true;
+        reader.SetPageKeys(prefs.Shortcuts.Previous, prefs.Shortcuts.Next);
         GrantHoverGrace();
         BuildChrome();
         UpdateLocation();
+        ArmHoldReading();
     }
 
     void RunCommand(string command)

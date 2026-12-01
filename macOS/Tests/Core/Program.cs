@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text;
+using System.Text.Json;
 using FloatLeaf;
 
 if (args is ["--write-epub", var fixturePath])
@@ -8,6 +9,7 @@ if (args is ["--write-epub", var fixturePath])
     return;
 }
 
+CheckShortcuts();
 string root = Directory.CreateTempSubdirectory("FloatLeaf.Core.").FullName;
 try
 {
@@ -52,6 +54,31 @@ finally
 static void Require(bool value, string check)
 {
     if (!value) throw new InvalidOperationException("检查失败：" + check);
+}
+
+static void CheckShortcuts()
+{
+    var defaults = new MacReaderShortcuts();
+    Require(!defaults.Enabled && !defaults.SingleMode, "旧版设置默认使用普通阅读");
+    Require(defaults.Hold == new MacShortcut(12, 1) && defaults.Hold.WebCode == "KeyQ", "组合键默认 Option+Q");
+    Require((defaults with { SingleMode = true }).Hold == new MacShortcut(8, 0), "单键默认 C");
+    Require(defaults.Previous.WebCode == "KeyJ" && defaults.Next.WebCode == "KeyL", "默认 J/L 翻页");
+    Require(defaults.Validate() == null, "默认键位有效");
+
+    var custom = defaults with {
+        Enabled = true, SingleMode = true, Combo = new(12, 2), Single = new(9, 0),
+        Previous = new(40, 0), Next = new(38, 4)
+    };
+    Require(custom.Validate() == null, "录入自定义键位");
+    var restored = JsonSerializer.Deserialize<MacReaderShortcuts>(JsonSerializer.Serialize(custom))!;
+    Require(restored == custom && restored.Hold == custom.Single, "重启后保留单键和翻页键");
+    var combo = restored with { SingleMode = false };
+    Require(combo.Hold == custom.Combo && combo.Single == custom.Single, "切回组合键保留两种显示键");
+    Require((combo with { Previous = custom.Next }).Validate() != null, "相同翻页键冲突");
+    Require((combo with { Next = new(12, 0) }).Validate() != null, "翻页主键与显示主键冲突");
+    Require((combo with { Previous = new(38, 0), Next = new(38, 2) }).Validate() != null,
+        "按住 Ctrl 时两个翻页组合不能重叠");
+    Console.WriteLine("Mac 快捷键默认值、切换模式、持久化和冲突校验通过。");
 }
 
 static void WriteBook(string path)

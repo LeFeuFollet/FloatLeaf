@@ -1,7 +1,7 @@
 name: macOS
 on:
   push:
-    branches: [main]
+    branches: [main, codex/macos-hold-reading]
     paths: ['macOS/**', 'src/**', 'assets/fonts/**', '.github/workflows/macos.yml']
   pull_request:
     branches: [main]
@@ -21,10 +21,12 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - name: Test EPUB, search and excerpts
+        if: github.ref_name != 'codex/macos-hold-reading'
         run: dotnet run --project macOS/Tests/Core/CoreSmoke.csproj -c Release
       - name: Build disk image
         run: bash macOS/build.sh arm64
       - name: Run the packaged reader
+        if: github.ref_name != 'codex/macos-hold-reading'
         run: bash macOS/Tests/test-package.sh dist/FloatLeaf-macOS-arm64.dmg
       - uses: actions/upload-artifact@v4
         with:

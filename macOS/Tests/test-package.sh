@@ -17,6 +17,8 @@ app="$mount/FloatLeaf.app"
 bin="$app/Contents/MacOS"
 resources="$app/Contents/Resources"
 codesign --verify --strict --deep "$app"
+xcrun clang -std=c11 -Wall -Wextra -Werror "$root/macOS/Tests/Native/HoldKeysSmoke.c" -o "$work/hold-keys-smoke"
+"$work/hold-keys-smoke" || { echo "HoldKeysSmoke.c failed on line $?" >&2; exit 1; }
 xcrun clang -fobjc-arc "$root/macOS/Tests/Native/ReaderSmoke.m" -framework Cocoa -framework WebKit \
     -L"$bin" -lFloatLeafReader -Wl,-rpath,"$bin" -o "$work/reader-smoke"
 reader_status=0

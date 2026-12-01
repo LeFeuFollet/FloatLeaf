@@ -44,7 +44,6 @@ internal class MacApp : Application
             startupFiles.Add(path);
         else
         {
-            reader.Reveal();
             reader.OpenBook(path);
         }
     }

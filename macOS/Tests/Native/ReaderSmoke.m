@@ -158,13 +158,21 @@ int main(int argc, const char *argv[]) {
 
         Evaluate(web, @"document.querySelector('#viewport').dispatchEvent(new WheelEvent('wheel',{deltaY:100,bubbles:true,cancelable:true})); true");
         WaitFor(events, @"position", ^BOOL(NSDictionary *event) { return [event[@"page"] intValue] == 2; });
+        Evaluate(web, @"document.body.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyJ',key:'j',bubbles:true,cancelable:true}))");
+        WaitFor(events, @"position", ^BOOL(NSDictionary *event) { return [event[@"page"] intValue] == 1; });
+        Evaluate(web, @"document.body.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyL',key:'l',bubbles:true,cancelable:true}))");
+        WaitFor(events, @"position", ^BOOL(NSDictionary *event) { return [event[@"page"] intValue] == 2; });
+        Send(view, @{@"kind": @"pageKeys", @"previous": @{@"code": @"KeyU", @"modifiers": @0},
+                     @"next": @{@"code": @"KeyK", @"modifiers": @4}});
+        Require([Evaluate(web, @"document.body.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyL',key:'l',bubbles:true,cancelable:true}))") boolValue],
+                @"Reassigning the next page key should release L");
         Send(view, @{@"kind": @"go", @"revision": @1, @"paragraph": @0, @"offset": @0, @"atEnd": @YES});
         WaitFor(events, @"position", ^BOOL(NSDictionary *event) {
             return [event[@"page"] intValue] == [event[@"pages"] intValue];
         });
-        Evaluate(web, @"document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true})); true");
+        Evaluate(web, @"document.body.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyK',key:'K',shiftKey:true,bubbles:true,cancelable:true}))");
         NSDictionary *boundary = WaitFor(events, @"boundary", nil);
-        Require([boundary[@"direction"] intValue] == 1, @"Turning past the last page must request the next chapter");
+        Require([boundary[@"direction"] intValue] == 1, @"Custom Shift+K at the last page must request the next chapter");
         Send(view, @{@"kind": @"show", @"revision": @2, @"bookTitle": @"浮页", @"chapterTitle": @"第二章",
             @"paragraphs": @[@{@"text": @"新章正文", @"notes": @[]}], @"paragraph": @0, @"offset": @0});
         WaitFor(events, @"position", ^BOOL(NSDictionary *event) { return [event[@"revision"] intValue] == 2; });
