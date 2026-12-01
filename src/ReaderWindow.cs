@@ -697,6 +697,17 @@ namespace FloatLeaf
 
         private void KeyPressed(object sender, KeyEventArgs e)
         {
+            if (ReaderPanels.RecordingShortcut) return;
+            if (!HoldArmed && IsReading() && !reading.NoteOpen &&
+                !((e.Key == Key.Space || e.Key == Key.Return) && Keyboard.FocusedElement is ButtonBase)) {
+                ReaderShortcut pressed = ReaderShortcut.FromEvent(e);
+                int turn = pressed.Equals(prefs.PreviousShortcut) ? -1 : pressed.Equals(prefs.NextShortcut) ? 1 : 0;
+                if (turn != 0) {
+                    if (!e.IsRepeat) TurnPage(turn);
+                    e.Handled = true;
+                    return;
+                }
+            }
             if (Keyboard.Modifiers == ModifierKeys.Control) {
                 switch (e.Key) {
                     case Key.O: ChooseFile(); break;
@@ -713,8 +724,8 @@ namespace FloatLeaf
             else if (e.Key == Key.Escape && panelName != null) ClosePanel();
             else if (IsReading() && Keyboard.Modifiers == ModifierKeys.None) {
                 switch (e.Key) {
-                    case Key.Left: case Key.PageUp: TurnPage(-1); break;
-                    case Key.Right: case Key.PageDown: TurnPage(1); break;
+                    case Key.PageUp: TurnPage(-1); break;
+                    case Key.PageDown: TurnPage(1); break;
                     case Key.Space:
                         if (Keyboard.FocusedElement is Button) return;
                         TurnPage(1); break;
@@ -783,13 +794,14 @@ namespace FloatLeaf
             source = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
             source.AddHook(WindowMessage);
             holdInput = new HoldReadingInput(source.Handle,
-                delegate { return !closed && HoldArmed && IsReading(); }, ShowHeldPage, TurnHeldWheel);
+                delegate { return !closed && HoldArmed && IsReading(); }, ShowHeldPage, TurnHeldWheel, TurnPage);
             if (RegisterHotKey(source.Handle, ToggleKey, 0x4003, 0x52))
-                hotKeyLabel = "Ctrl+Alt+R";
+                toggleShortcut = new ReaderShortcut(0x52, 3);
             else if (RegisterHotKey(source.Handle, ToggleKey, 0x4003, 0x78))
-                hotKeyLabel = "Ctrl+Alt+F9";
+                toggleShortcut = new ReaderShortcut(0x78, 3);
             else if (RegisterHotKey(source.Handle, ToggleKey, 0x4006, 0x78))
-                hotKeyLabel = "Ctrl+Shift+F9";
+                toggleShortcut = new ReaderShortcut(0x78, 6);
+            if (toggleShortcut.Key != 0) hotKeyLabel = toggleShortcut.ToString();
             UpdateDragHint();
             SyncHoldReading(IsReading());
         }
@@ -798,7 +810,8 @@ namespace FloatLeaf
         {
             if (holdInput != null && holdInput.ProcessMessage(message, wParam, lParam)) handled = true;
             else if (message == 0x0312 && wParam.ToInt32() == ToggleKey && !dialogOpen && IsEnabled && !ReaderColorPicker.IsActive) {
-                if (HoldArmed) OpenHoldSettings();
+                if (ReaderPanels.RecordingShortcut) ReaderPanels.RejectRegisteredShortcut();
+                else if (HoldArmed) OpenHoldSettings();
                 else if (IsVisible && WindowState != WindowState.Minimized && Opacity > 0) Hide();
                 else {
                     Show();

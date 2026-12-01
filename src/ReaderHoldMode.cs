@@ -9,6 +9,7 @@ namespace FloatLeaf
     internal sealed partial class ReaderWindow
     {
         private HoldReadingInput holdInput;
+        private ReaderShortcut toggleShortcut;
         private Forms.NotifyIcon holdTray;
         private string holdStatus;
         private int originalHoldStyles;
@@ -23,18 +24,39 @@ namespace FloatLeaf
                 "This shortcut is in use or reserved by Windows. Choose another.");
         }
 
-        private string ConfigureHoldReading(bool enabled, int key, int modifiers)
+        private string ConfigureHoldReading(bool enabled, ReaderShortcut hold, ReaderShortcut previous, ReaderShortcut next)
         {
-            if (enabled && !holdInput.CanRegister(modifiers, key)) return HoldKeyUnavailable();
+            string error = ReaderShortcut.Validate(hold, previous, next);
+            if (error != null) return error;
+            foreach (ReaderShortcut page in new[] { previous, next }) {
+                if (IsReaderCommand(page) || (page.Key == toggleShortcut.Key &&
+                    (page.Modifiers | hold.Modifiers) == toggleShortcut.Modifiers))
+                    return page + ReaderText.Get(" 与浮页的现有快捷键冲突，请换一个翻页键。",
+                        " conflicts with a FloatLeaf command. Choose another page shortcut.");
+            }
+            if (enabled && !holdInput.CanRegister(hold.Modifiers, hold.Key)) return HoldKeyUnavailable();
             holdStatus = null;
             return null;
+        }
+
+        private bool IsReaderCommand(ReaderShortcut shortcut)
+        {
+            if (shortcut.Equals(toggleShortcut)) return true;
+            if (shortcut.Modifiers == 1 && shortcut.Key == 0x25) return true; // Alt+Left: return to passage
+            if (shortcut.Modifiers != 2) return false;
+            switch (KeyInterop.KeyFromVirtualKey(shortcut.Key)) {
+                case Key.O: case Key.D: case Key.F: case Key.B: case Key.T:
+                case Key.Home: case Key.OemComma: case Key.C: case Key.A: return true;
+                default: return false;
+            }
         }
 
         private void SyncHoldReading(bool readingBook)
         {
             if (closed || holdInput == null || (prefs.HoldReading && readingBook) == HoldArmed) return;
             if (prefs.HoldReading && readingBook) {
-                if (!holdInput.Configure(true, prefs.HoldModifiers, prefs.HoldKey)) {
+                holdInput.SetPageShortcuts(prefs.PreviousShortcut, prefs.NextShortcut);
+                if (!holdInput.Configure(true, prefs.HoldShortcut.Modifiers, prefs.HoldShortcut.Key)) {
                     holdStatus = HoldKeyUnavailable();
                     ShowPanel("settings");
                     return;

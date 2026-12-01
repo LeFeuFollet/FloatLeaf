@@ -16,7 +16,7 @@ namespace FloatLeaf
         internal static readonly ResourceDictionary SharedStyles = (ResourceDictionary)XamlReader.Parse(Styles);
 
         public static FrameworkElement Appearance(ReaderStore prefs, Action changed, Action close, string shortcut = null,
-            Func<bool, int, int, string> configureHold = null, string holdStatus = null)
+            Func<bool, ReaderShortcut, ReaderShortcut, ReaderShortcut, string> configureHold = null, string holdStatus = null)
         {
             DockPanel page = Page(ReaderText.Get("阅读设置", "Reading settings"), close);
             var settings = new StackPanel { Margin = new Thickness(18, 0, 18, 6) };
@@ -311,7 +311,7 @@ namespace FloatLeaf
             DockPanel.SetDock(header, Dock.Top);
             page.Children.Add(header);
             page.PreviewKeyDown += delegate(object sender, KeyEventArgs args) {
-                if (args.Key == Key.Escape) { args.Handled = true; close(); }
+                if (args.Key == Key.Escape && !RecordingShortcut) { args.Handled = true; close(); }
             };
             return page;
         }

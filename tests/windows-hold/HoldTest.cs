@@ -7,18 +7,21 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
+using System.Windows.Automation;
 using System.Windows.Forms;
 using System.Xml.Linq;
 
 // Runs against the packaged EXE on its own test desktop. The form represents the app underneath.
-internal sealed class HoldTest : Form
+internal sealed class HoldTest : Form, IMessageFilter
 {
     const byte Ctrl = 0x11, Shift = 0x10, Alt = 0x12, X = 0x58, F8 = 0x77;
+    const byte LeftKey = 0x25, RightKey = 0x27, Q = 0x51, J = 0x4A, K = 0x4B, Esc = 0x1B;
     const int WM_CLOSE = 0x10, WM_HOTKEY = 0x312, WM_KEYDOWN = 0x100, WM_MOUSEWHEEL = 0x20A;
     readonly string work = AppDomain.CurrentDomain.BaseDirectory;
     readonly string settings = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                                              "FloatLeaf", "settings.xml");
-    int wheelEvents, f8Events, xEvents, conflicts, clicks;
+    int wheelEvents, conflicts, clicks;
+    readonly int[] pressed = new int[256], released = new int[256];
     Process reader;
     IntPtr bookWindow;
     string epub;
@@ -40,11 +43,19 @@ internal sealed class HoldTest : Form
     protected override void WndProc(ref Message msg)
     {
         if (msg.Msg == WM_MOUSEWHEEL) wheelEvents++;
-        if (msg.Msg == WM_KEYDOWN && msg.WParam.ToInt32() == F8) f8Events++;
-        if (msg.Msg == WM_KEYDOWN && msg.WParam.ToInt32() == X) xEvents++;
         if (msg.Msg == WM_HOTKEY) conflicts++;
         if (msg.Msg == 0x201) clicks++; // WM_LBUTTONDOWN
         base.WndProc(ref msg);
+    }
+
+    public bool PreFilterMessage(ref Message msg)
+    {
+        // Count keys delivered to the foreground app before WinForms handles menu/navigation keys.
+        if (msg.HWnd == Handle) {
+            if (msg.Msg == WM_KEYDOWN || msg.Msg == 0x104) pressed[msg.WParam.ToInt32()]++;
+            if (msg.Msg == 0x101 || msg.Msg == 0x105) released[msg.WParam.ToInt32()]++;
+        }
+        return false;
     }
 
     static void Pump(int milliseconds)
@@ -69,6 +80,8 @@ internal sealed class HoldTest : Form
     }
 
     static void Key(byte vk, bool down) { keybd_event(vk, 0, down ? 0u : 2u, UIntPtr.Zero); }
+    static void Tap(byte vk) { Key(vk, true); Key(vk, false); }
+    static void Chord(byte modifier, byte key) { Key(modifier, true); Tap(key); Key(modifier, false); }
     static void Wheel(int delta) { mouse_event(0x800, 0, 0, delta, UIntPtr.Zero); }
     static void ClickPointer()
     {
@@ -139,15 +152,16 @@ internal sealed class HoldTest : Form
     {
         Start(null, false);
         Require(IsWindowVisible(bookWindow), "An old settings file must start in normal reading mode");
-        int before = wheelEvents, keys = f8Events;
+        int before = wheelEvents, keys = pressed[F8];
         Key(F8, true); Key(F8, false); Wheel(-120);
-        Wait(() => f8Events > keys && wheelEvents > before, "ordinary keys and wheel reach the underlying app");
+        Wait(() => pressed[F8] > keys && wheelEvents > before, "ordinary keys and wheel reach the underlying app");
         Stop();
         Console.WriteLine("PASS old settings and ordinary input");
 
         ExerciseHold(null, 0, X, Alt);  // New settings with no stored shortcut.
         ExerciseHold(F8, 6, X, X);     // Old shipped Ctrl+Shift+F8 migrates to Alt+X.
         ExerciseHold(F8, 0, F8, F8);   // A custom single key is preserved.
+        ExerciseCustomPageKeys();
 
         Require(RegisterHotKey(Handle, 7, 0x4001, X), "could not reserve Alt+X for the conflict case");
         try {
@@ -169,14 +183,14 @@ internal sealed class HoldTest : Form
         Require((int?)saved.Attribute("holdKey") == key && (int?)saved.Attribute("holdModifiers") == (useAlt ? 1 : 0),
             "migrated or custom binding must match the saved settings");
         if (storedModifiers == 6) {
-            int keys = f8Events;
+            int keys = pressed[F8];
             Key(Ctrl, true); Key(Shift, true); Key(F8, true); Key(F8, false); Key(Shift, false); Key(Ctrl, false);
-            Wait(() => f8Events > keys, "retired Ctrl+Shift+F8 reaches the underlying app");
+            Wait(() => pressed[F8] > keys, "retired Ctrl+Shift+F8 reaches the underlying app");
         }
         if (useAlt) {
-            int keys = xEvents;
+            int keys = pressed[X];
             Key(X, true); Key(X, false);
-            Wait(() => xEvents > keys, "X alone stays with the underlying app");
+            Wait(() => pressed[X] > keys, "X alone stays with the underlying app");
             Require(!IsWindowVisible(bookWindow), "partial shortcut revealed reader");
             Key(Alt, true);
         }
@@ -197,6 +211,11 @@ internal sealed class HoldTest : Form
         Wheel(120);
         Wait(() => Chapter() == 0, "upward wheel returns to the previous chapter");
         Require(wheelEvents == before, "the underlying app received a wheel event while reading");
+        if (!storedKey.HasValue) {
+            TurnByKey(RightKey, 1);
+            TurnByKey(LeftKey, 0);
+            Console.WriteLine("PASS default left/right keys page with the pointer outside the reader");
+        }
         var release = Stopwatch.StartNew();
         Key(releaseFirst, false);
         Wait(() => !IsWindowVisible(bookWindow), "releasing a required key hides reader");
@@ -216,6 +235,114 @@ internal sealed class HoldTest : Form
         Stop();
         Console.WriteLine("PASS " + (releaseFirst == Alt ? "default Alt+X, release Alt" :
             useAlt ? "migrated Ctrl+Shift+F8 to Alt+X, release X" : "custom single F8, scrolling"));
+    }
+
+    void TurnByKey(byte key, int target, byte modifier = 0)
+    {
+        int downs = pressed[key], ups = released[key];
+        if (modifier == 0) Tap(key); else Chord(modifier, key);
+        Wait(() => Chapter() == target, "page key " + key + " reached chapter " + target);
+        Require(downs == pressed[key] && ups == released[key], "page key leaked to the foreground application");
+    }
+
+    AutomationElement FindControl(string id)
+    {
+        return AutomationElement.FromHandle(bookWindow).FindFirst(TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.AutomationIdProperty, id));
+    }
+
+    void RecordShortcut(string id, byte key, byte modifier = 0)
+    {
+        AutomationElement button = FindControl(id);
+        Require(button != null, "recording button is missing: " + id);
+        ((InvokePattern)button.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+        Wait(() => button.Current.HasKeyboardFocus, "recording focus for " + id);
+        if (modifier == 0) Tap(key); else Chord(modifier, key);
+    }
+
+    void ExpectBinding(string prefix, int key, int modifiers)
+    {
+        Wait(delegate {
+            XElement saved = ReadSettings();
+            return (int?)saved.Attribute(prefix + "Key") == key &&
+                (int?)saved.Attribute(prefix + "Modifiers") == modifiers;
+        }, "saved " + prefix + " shortcut");
+    }
+
+    void ShowSettings()
+    {
+        Key(Ctrl, true); Key(Alt, true); Tap(0x52); Key(Alt, false); Key(Ctrl, false);
+        Wait(() => IsWindowVisible(bookWindow) && GetForegroundWindow() == bookWindow &&
+            FindControl("HoldKey") != null, "settings window ready");
+    }
+
+    void ExerciseCustomPageKeys()
+    {
+        Start(true, true);
+        Wait(() => !IsWindowVisible(bookWindow) && Chapter() == 0, "reader waiting for its shortcut");
+        ShowSettings();
+        RecordShortcut("HoldKey", Q, Ctrl);
+        ExpectBinding("hold", Q, 2);
+        RecordShortcut("PreviousPageKey", K);
+        ExpectBinding("previous", K, 0);
+        RecordShortcut("NextPageKey", J, Shift);
+        ExpectBinding("next", J, 4);
+        RecordShortcut("PreviousPageKey", J, Shift);
+        Wait(delegate {
+            var status = FindControl("HoldStatus");
+            return status != null && !String.IsNullOrWhiteSpace(status.Current.Name);
+        }, "duplicate page shortcut is reported");
+        ExpectBinding("previous", K, 0);
+        RecordShortcut("NextPageKey", Esc);
+        Require(IsWindowVisible(bookWindow), "Escape during recording must keep settings open");
+        Tap(Esc);
+        Wait(() => !IsWindowVisible(bookWindow), "reading rearmed after recording shortcuts");
+        ClickPointer();
+        Wait(() => GetForegroundWindow() == Handle, "foreground companion restored");
+
+        Key(Ctrl, true); Key(Q, true);
+        Wait(() => IsWindowVisible(bookWindow), "recorded Ctrl+Q reveals the reader");
+        int partialDown = pressed[J], partialUp = released[J];
+        Tap(J);
+        Wait(() => pressed[J] > partialDown && released[J] > partialUp, "J without the required Shift stays with the foreground app");
+        Require(Chapter() == 0, "partial page shortcut turned a page");
+        Key(Shift, true);
+        Pump(100);
+        Require(IsWindowVisible(bookWindow), "adding the page modifier must keep the reader open");
+        TurnByKey(J, 1);
+        Key(Shift, false);
+        int downs = pressed[K], ups = released[K];
+        Key(K, true);
+        Wait(() => Chapter() == 0, "recorded unmodified K turns back");
+        Key(Q, false); Key(Ctrl, false);
+        Wait(() => !IsWindowVisible(bookWindow), "releasing the show key hides the reader while K is still down");
+        Key(K, false);
+        int marker = released[F8];
+        Tap(F8);
+        Wait(() => released[F8] > marker, "foreground input queue processed the release");
+        Require(pressed[K] == downs && released[K] == ups, "releasing K after the show key leaked a key-up");
+        Tap(K);
+        Wait(() => pressed[K] > downs && released[K] > ups, "normal K stroke returns to the foreground app");
+        Require(pressed[K] == downs + 1 && released[K] == ups + 1, "foreground app received an unmatched key event");
+
+        ShowSettings();
+        AutomationElement toggle = FindControl("HoldReading");
+        ((TogglePattern)toggle.GetCurrentPattern(TogglePattern.Pattern)).Toggle();
+        Wait(() => (bool?)ReadSettings().Attribute("holdReading") == false, "switch back to ordinary reading");
+        Tap(Esc);
+        Wait(() => FindControl("HoldKey") == null && GetForegroundWindow() == bookWindow, "ordinary reading has focus");
+        TurnByKey(J, 1, Shift);
+        Tap(K);
+        Wait(() => Chapter() == 0, "ordinary reader accepts custom previous shortcut");
+        Chord(Ctrl, 0x46); // Find in book.
+        Wait(() => FindControl("SearchQuery") != null, "search panel");
+        var input = FindControl("SearchQuery");
+        input.SetFocus();
+        Tap(K); Chord(Shift, J);
+        Wait(() => ((ValuePattern)input.GetCurrentPattern(ValuePattern.Pattern)).Current.Value == "kJ",
+            "typing into search must not trigger page keys");
+        Stop();
+        Console.WriteLine("PASS recorded shortcuts, validation, key routing, ordinary reader and search text entry");
     }
 
     void WriteBook()
@@ -250,11 +377,13 @@ internal sealed class HoldTest : Form
                 test.StartPosition = FormStartPosition.Manual;
                 test.Bounds = Screen.PrimaryScreen.WorkingArea;
                 test.Show();
+                Application.AddMessageFilter(test);
                 test.Run();
                 return 0;
             } catch (Exception e) { Console.Error.WriteLine(e); return 1; }
             finally {
-                Key(X, false); Key(Alt, false); Key(F8, false); Key(Shift, false); Key(Ctrl, false);
+                Application.RemoveMessageFilter(test);
+                Key(Q, false); Key(J, false); Key(K, false); Key(X, false); Key(Alt, false); Key(F8, false); Key(Shift, false); Key(Ctrl, false);
                 test.Stop();
                 File.Delete(test.settings);
                 if (!Directory.EnumerateFileSystemEntries(profile).Any()) Directory.Delete(profile);

@@ -14,8 +14,6 @@ namespace FloatLeaf
     internal sealed class ReaderStore
     {
         private const int MaxBooks = 100;
-        private const int DefaultHoldKey = 0x58; // X
-        private const int DefaultHoldModifiers = 1; // Alt
         private readonly string settingsPath;
         private readonly List<Bookmark> books = new List<Bookmark>();
         private readonly HashSet<string> changedBooks = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -33,8 +31,9 @@ namespace FloatLeaf
         public bool Pinned { get; set; }
         public bool HoverHide { get; set; }
         public bool HoldReading { get; set; }
-        public int HoldKey { get; set; }
-        public int HoldModifiers { get; set; }
+        public ReaderShortcut HoldShortcut { get; set; }
+        public ReaderShortcut PreviousShortcut { get; set; }
+        public ReaderShortcut NextShortcut { get; set; }
         public double WindowLeft { get; set; }
         public double WindowTop { get; set; }
         public double WindowWidth { get; set; }
@@ -59,8 +58,9 @@ namespace FloatLeaf
             ChineseFontId = ReaderFonts.DefaultChineseId;
             EnglishFontId = ReaderFonts.DefaultEnglishId;
             Pinned = true;
-            HoldKey = DefaultHoldKey;
-            HoldModifiers = DefaultHoldModifiers;
+            HoldShortcut = ReaderShortcut.DefaultHold;
+            PreviousShortcut = ReaderShortcut.DefaultPrevious;
+            NextShortcut = ReaderShortcut.DefaultNext;
             WindowLeft = double.NaN;
             WindowTop = double.NaN;
             WindowWidth = 360;
@@ -105,14 +105,16 @@ namespace FloatLeaf
                 store.Pinned = Flag(root, "pinned", store.Pinned);
                 store.HoverHide = Flag(root, "hoverHide", store.HoverHide);
                 store.HoldReading = Flag(root, "holdReading", false);
-                int holdKey, holdModifiers;
-                if (int.TryParse((string)root.Attribute("holdKey"), out holdKey) && holdKey > 0 && holdKey < 255)
-                    store.HoldKey = holdKey;
-                if (int.TryParse((string)root.Attribute("holdModifiers"), out holdModifiers) && holdModifiers >= 0 && holdModifiers <= 7)
-                    store.HoldModifiers = holdModifiers;
-                if (store.HoldKey == 0x77 && store.HoldModifiers == 6) { // previous default: Ctrl+Shift+F8
-                    store.HoldKey = DefaultHoldKey;
-                    store.HoldModifiers = DefaultHoldModifiers;
+                store.HoldShortcut = ReadShortcut(root, "hold", store.HoldShortcut);
+                store.PreviousShortcut = ReadShortcut(root, "previous", store.PreviousShortcut);
+                store.NextShortcut = ReadShortcut(root, "next", store.NextShortcut);
+                if (root.Attribute("previousKey") == null && root.Attribute("nextKey") == null &&
+                    store.HoldShortcut.Key == 0x77 && store.HoldShortcut.Modifiers == 6)
+                    store.HoldShortcut = ReaderShortcut.DefaultHold; // Migrate the original Ctrl+Shift+F8 default.
+                if (ReaderShortcut.Validate(store.HoldShortcut, store.PreviousShortcut, store.NextShortcut) != null) {
+                    store.HoldShortcut = ReaderShortcut.DefaultHold;
+                    store.PreviousShortcut = ReaderShortcut.DefaultPrevious;
+                    store.NextShortcut = ReaderShortcut.DefaultNext;
                 }
                 store.WindowLeft = Number(root, "left", store.WindowLeft, -1000000, 1000000);
                 store.WindowTop = Number(root, "top", store.WindowTop, -1000000, 1000000);
@@ -151,6 +153,15 @@ namespace FloatLeaf
             double value;
             if (!double.TryParse((string)node.Attribute(name), NumberStyles.Float, CultureInfo.InvariantCulture, out value)) return fallback;
             return value >= minimum && value <= maximum ? value : fallback;
+        }
+
+        private static ReaderShortcut ReadShortcut(XElement node, string prefix, ReaderShortcut fallback)
+        {
+            int key, modifiers;
+            if (!int.TryParse((string)node.Attribute(prefix + "Key"), out key)) key = fallback.Key;
+            if (!int.TryParse((string)node.Attribute(prefix + "Modifiers"), out modifiers)) modifiers = fallback.Modifiers;
+            var shortcut = new ReaderShortcut(key, modifiers);
+            return shortcut.IsValid ? shortcut : fallback;
         }
 
         private static bool Flag(XElement node, string name, bool fallback)
@@ -254,7 +265,9 @@ namespace FloatLeaf
                 new XAttribute("chineseFont", ChineseFontId), new XAttribute("englishFont", EnglishFontId), new XAttribute("paged", Paged),
                 new XAttribute("pinned", Pinned), new XAttribute("showFutureMatches", ShowFutureMatches),
                 new XAttribute("hoverHide", HoverHide), new XAttribute("holdReading", HoldReading),
-                new XAttribute("holdKey", HoldKey), new XAttribute("holdModifiers", HoldModifiers),
+                new XAttribute("holdKey", HoldShortcut.Key), new XAttribute("holdModifiers", HoldShortcut.Modifiers),
+                new XAttribute("previousKey", PreviousShortcut.Key), new XAttribute("previousModifiers", PreviousShortcut.Modifiers),
+                new XAttribute("nextKey", NextShortcut.Key), new XAttribute("nextModifiers", NextShortcut.Modifiers),
                 new XAttribute("width", WindowWidth), new XAttribute("height", WindowHeight));
             if (!double.IsNaN(WindowLeft)) root.SetAttributeValue("left", WindowLeft);
             if (!double.IsNaN(WindowTop)) root.SetAttributeValue("top", WindowTop);

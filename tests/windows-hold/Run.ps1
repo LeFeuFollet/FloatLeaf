@@ -17,7 +17,8 @@ try {
     Copy-Item -LiteralPath $Reader -Destination (Join-Path $work 'FloatLeaf.exe')
     $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
     $test = Join-Path $work 'HoldTest.exe'
-    & $csc /nologo /langversion:5 /codepage:65001 "/out:$test" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Xml.Linq.dll /reference:System.IO.Compression.dll (Join-Path $PSScriptRoot 'HoldTest.cs')
+    $wpf = Join-Path (Split-Path $csc) 'WPF'
+    & $csc /nologo /langversion:5 /codepage:65001 "/out:$test" /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Xml.Linq.dll /reference:System.IO.Compression.dll "/reference:$wpf\WindowsBase.dll" "/reference:$wpf\UIAutomationClient.dll" "/reference:$wpf\UIAutomationTypes.dll" (Join-Path $PSScriptRoot 'HoldTest.cs')
     if ($LASTEXITCODE) { exit $LASTEXITCODE }
     & $test --dedicated-input-desktop
     exit $LASTEXITCODE
