@@ -44,8 +44,7 @@ namespace FloatLeaf
             Bundled("inter", "Inter", "Inter", "Inter"),
             Bundled("fira-mono", "Fira Mono", "Fira Mono", "Fira Mono")
         };
-        private static readonly string Imports = Path.Combine(Environment.GetFolderPath(
-            Environment.SpecialFolder.LocalApplicationData), "FloatLeaf", "fonts");
+        private static readonly string Imports = Path.Combine(ReaderStore.DataDirectory ?? "FloatLeaf", "fonts");
         private static readonly List<Choice>[] imported = new List<Choice>[2];
 
         private static string ImportFolder(bool chinese)

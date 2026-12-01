@@ -9,7 +9,7 @@ using System.Xml.Linq;
 
 namespace FloatLeaf
 {
-    internal sealed class ExcerptStore
+    internal sealed partial class ExcerptStore
     {
         internal sealed class BookGroup
         {
@@ -25,12 +25,6 @@ namespace FloatLeaf
         }
 
         private readonly string storagePath;
-
-        internal ExcerptStore()
-        {
-            string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            if (!String.IsNullOrEmpty(local)) storagePath = Path.Combine(local, "FloatLeaf", "excerpts.xml");
-        }
 
         internal ExcerptStore(string storagePath)
         {

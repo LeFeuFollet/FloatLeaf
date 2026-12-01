@@ -31,6 +31,10 @@ namespace FloatLeaf
             AutomationProperties.SetName(toggle, caption);
             AutomationProperties.SetAutomationId(toggle, "HoldReading");
             owner.Children.Add(toggle);
+            var exitHint = Label(ReaderText.Get("按住显示键时按 Esc，回到普通阅读。也可以右键托盘里的浮页图标，选「退出按住阅读」。",
+                "Press Esc while holding the book open to return to normal reading. You can also right-click the tray icon and choose Exit hold-to-read."), 11, "PanelMuted");
+            exitHint.TextWrapping = TextWrapping.Wrap;
+            owner.Children.Add(exitHint);
 
             var status = Label("", 11, "PanelInk");
             status.TextWrapping = TextWrapping.Wrap;
@@ -41,36 +45,72 @@ namespace FloatLeaf
             };
             report(registrationError);
 
-            Action<bool, ReaderShortcut, ReaderShortcut, ReaderShortcut> save = delegate(bool enabled,
+            Func<bool, ReaderShortcut, ReaderShortcut, ReaderShortcut, bool> valid = delegate(bool enabled,
                 ReaderShortcut hold, ReaderShortcut previous, ReaderShortcut next) {
                 string error = configure(enabled, hold, previous, next);
                 report(error);
-                if (error == null) {
-                    prefs.HoldReading = enabled;
-                    prefs.HoldShortcut = hold;
-                    prefs.PreviousShortcut = previous;
-                    prefs.NextShortcut = next;
-                    changed();
-                }
-                toggle.IsChecked = prefs.HoldReading;
+                return error == null;
             };
-            RoutedEventHandler changeMode = delegate {
+            RoutedEventHandler toggleReading = delegate {
                 bool enabled = toggle.IsChecked == true;
-                if (enabled != prefs.HoldReading)
-                    save(enabled, prefs.HoldShortcut, prefs.PreviousShortcut, prefs.NextShortcut);
+                if (enabled == prefs.HoldReading) return;
+                if (valid(enabled, prefs.HoldShortcut, prefs.PreviousShortcut, prefs.NextShortcut)) {
+                    prefs.HoldReading = enabled;
+                    changed();
+                } else toggle.IsChecked = prefs.HoldReading;
             };
-            toggle.Checked += changeMode;
-            toggle.Unchecked += changeMode;
+            toggle.Checked += toggleReading;
+            toggle.Unchecked += toggleReading;
 
-            AddShortcutRow(owner, page, "HoldKey", ReaderText.Get("按住显示", "Hold to show"),
-                () => prefs.HoldShortcut, value => save(prefs.HoldReading, value, prefs.PreviousShortcut, prefs.NextShortcut), report);
+            var comboMode = HoldModeChoice(false, !prefs.SingleHold);
+            var singleMode = HoldModeChoice(true, prefs.SingleHold);
+            Action<bool> selectMode = delegate(bool single) {
+                if (single == prefs.SingleHold) return;
+                var hold = single ? prefs.SingleShortcut : prefs.ComboShortcut;
+                if (valid(prefs.HoldReading, hold, prefs.PreviousShortcut, prefs.NextShortcut)) {
+                    prefs.SingleHold = single;
+                    changed();
+                } else {
+                    (prefs.SingleHold ? singleMode : comboMode).IsChecked = true;
+                }
+            };
+            comboMode.Checked += delegate { selectMode(false); };
+            singleMode.Checked += delegate { selectMode(true); };
+
+            Action<bool, ReaderShortcut> setHold = delegate(bool single, ReaderShortcut value) {
+                if (single && value.Modifiers != 0) {
+                    report(ReaderText.Get("单键只需按一个键。", "Press one key without modifiers for single-key mode."));
+                    return;
+                }
+                if (!single && value.Modifiers == 0) {
+                    report(ReaderText.Get("组合键需搭配 Ctrl、Alt 或 Shift。", "Include Ctrl, Alt or Shift in the key combination."));
+                    return;
+                }
+                if (!valid(prefs.HoldReading && prefs.SingleHold == single, value, prefs.PreviousShortcut, prefs.NextShortcut)) return;
+                if (single) prefs.SingleShortcut = value;
+                else prefs.ComboShortcut = value;
+                changed();
+            };
+            AddShortcutRow(owner, page, "HoldKey", ReaderText.Get("按住显示（组合键）", "Hold to show (key combination)"),
+                () => prefs.ComboShortcut, value => setHold(false, value), report, comboMode);
+            AddShortcutRow(owner, page, "SingleHoldKey", ReaderText.Get("按住显示（单键）", "Hold to show (single key)"),
+                () => prefs.SingleShortcut, value => setHold(true, value), report, singleMode);
+
+            Action<bool, ReaderShortcut> setPage = delegate(bool previous, ReaderShortcut value) {
+                var prev = previous ? value : prefs.PreviousShortcut;
+                var next = previous ? prefs.NextShortcut : value;
+                if (!valid(prefs.HoldReading, prefs.HoldShortcut, prev, next)) return;
+                prefs.PreviousShortcut = prev;
+                prefs.NextShortcut = next;
+                changed();
+            };
             AddShortcutRow(owner, page, "PreviousPageKey", ReaderText.Get("上一页", "Previous page"),
-                () => prefs.PreviousShortcut, value => save(prefs.HoldReading, prefs.HoldShortcut, value, prefs.NextShortcut), report);
+                () => prefs.PreviousShortcut, value => setPage(true, value), report);
             AddShortcutRow(owner, page, "NextPageKey", ReaderText.Get("下一页", "Next page"),
-                () => prefs.NextShortcut, value => save(prefs.HoldReading, prefs.HoldShortcut, prefs.PreviousShortcut, value), report);
+                () => prefs.NextShortcut, value => setPage(false, value), report);
 
-            var hint = Label(ReaderText.Get("点击键位，直接按下新组合。Esc 取消。按住阅读时，翻页键和滚轮在屏幕任意位置都能用。双击托盘图标可返回设置。",
-                "Click a binding and press your new shortcut. Esc cancels. While holding the reader open, page keys and the wheel work anywhere. Double-click the tray icon to return to settings."),
+            var hint = Label(ReaderText.Get("点击键位后按下新键，Esc 取消录入。按住阅读时，鼠标停在屏幕任意位置都能翻页。",
+                "Click a binding and press the new shortcut. Esc cancels recording. While holding the book open, you can turn pages with the pointer anywhere."),
                 11, "PanelMuted");
             hint.Margin = new Thickness(0, 4, 0, 2);
             hint.TextWrapping = TextWrapping.Wrap;
@@ -78,11 +118,21 @@ namespace FloatLeaf
             owner.Children.Add(status);
         }
 
+        private static RadioButton HoldModeChoice(bool single, bool selected)
+        {
+            string caption = single ? ReaderText.Get("单键", "Single key") : ReaderText.Get("组合键", "Key combo");
+            var choice = new RadioButton { Content = caption, IsChecked = selected, GroupName = "HoldKeyMode", Margin = new Thickness(0) };
+            choice.SetResourceReference(FrameworkElement.StyleProperty, "PanelChoice");
+            AutomationProperties.SetName(choice, caption);
+            AutomationProperties.SetAutomationId(choice, single ? "HoldModeSingle" : "HoldModeCombo");
+            return choice;
+        }
+
         private static void AddShortcutRow(Panel owner, FrameworkElement page, string id, string name,
-            Func<ReaderShortcut> current, Action<ReaderShortcut> save, Action<string> report)
+            Func<ReaderShortcut> current, Action<ReaderShortcut> save, Action<string> report, FrameworkElement choice = null)
         {
             var row = new DockPanel { Margin = new Thickness(0, 2, 0, 0) };
-            var label = Label(name, 12, "PanelInk");
+            var label = choice ?? Label(name, 12, "PanelInk");
             label.VerticalAlignment = VerticalAlignment.Center;
             label.Width = 85;
             DockPanel.SetDock(label, Dock.Left);

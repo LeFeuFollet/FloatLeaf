@@ -56,7 +56,7 @@ namespace FloatLeaf
             fontButton.Content = fontButtonRow;
             settings.Children.Add(fontButton);
 
-            var sample = Label("读书人的事，能叫摸鱼吗", prefs.FontSize, "PanelInk");
+            var sample = Label("浮页  Aa  0123", prefs.FontSize, "PanelInk");
             sample.HorizontalAlignment = HorizontalAlignment.Center;
             sample.TextWrapping = TextWrapping.Wrap;
             sample.TextAlignment = TextAlignment.Center;

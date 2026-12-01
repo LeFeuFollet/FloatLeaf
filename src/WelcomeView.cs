@@ -15,7 +15,7 @@ namespace FloatLeaf
     {
         private readonly TextBlock heading = ReaderStyle.Label("", 19, FontWeights.SemiBold);
         private readonly TextBlock hint = ReaderStyle.Label("", 13, FontWeights.Normal);
-        private readonly Button openFile, openSample;
+        private readonly Button openFile;
         private readonly StackPanel titles = new StackPanel();
         private readonly Action<string> openBook;
         private readonly Style titleStyle;
@@ -23,7 +23,7 @@ namespace FloatLeaf
         private bool loading;
         private string loadError;
 
-        internal WelcomeView(Action open, Action sample, Action<string> openShelfBook)
+        internal WelcomeView(Action open, Action<string> openShelfBook)
         {
             openBook = openShelfBook;
             Margin = new Thickness(17, 4, 15, 11);
@@ -52,16 +52,12 @@ namespace FloatLeaf
             hint.SetResourceReference(TextBlock.ForegroundProperty, "PanelMuted");
             SetRow(hint, 1);
             Children.Add(hint);
-            var actions = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
             openFile = ReaderStyle.Tool("WelcomeOpenButton", "open", "", "", open);
-            openSample = ReaderStyle.Tool("SampleButton", "book", "", "", sample);
             openFile.SetResourceReference(Control.ForegroundProperty, "PanelMuted");
-            openSample.SetResourceReference(Control.ForegroundProperty, "PanelMuted");
-            openFile.Margin = new Thickness(0, 0, 7, 0);
-            actions.Children.Add(openFile);
-            actions.Children.Add(openSample);
-            SetRow(actions, 2);
-            Children.Add(actions);
+            openFile.HorizontalAlignment = HorizontalAlignment.Left;
+            openFile.Margin = new Thickness(0, 6, 0, 0);
+            SetRow(openFile, 2);
+            Children.Add(openFile);
             Loaded += delegate { if (generation == 0) RefreshBooks(); };
         }
 
@@ -104,7 +100,6 @@ namespace FloatLeaf
         {
             heading.Text = ReaderText.Get("书架", "Bookshelf");
             SetAction(openFile, ReaderText.Get("导入 EPUB", "Import EPUB"));
-            SetAction(openSample, ReaderText.Get("内置试读", "Read sample"));
             UpdateHint();
         }
 

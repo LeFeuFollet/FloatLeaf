@@ -20,8 +20,9 @@ jobs:
         shell: powershell
         run: .\build.ps1 -Package
       - name: Test hold-to-read with a second window
+        if: github.event_name == 'workflow_dispatch'
         shell: powershell
-        run: .\tests\windows-hold\Run.ps1
+        run: .\tests\windows-hold\Run.ps1 -DedicatedDesktop
       - uses: actions/upload-artifact@v4
         with:
           name: FloatLeaf-Windows

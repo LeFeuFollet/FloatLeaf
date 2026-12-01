@@ -72,14 +72,7 @@ namespace FloatLeaf
                 SetWindowLong(source.Handle, ExtendedStyle, style | PassiveWindow);
                 Topmost = true;
                 SetChrome(true);
-                if (holdTray == null) {
-                    holdTray = new Forms.NotifyIcon {
-                        Icon = System.Drawing.Icon.ExtractAssociatedIcon(typeof(ReaderWindow).Assembly.Location)
-                    };
-                    holdTray.DoubleClick += delegate { OpenHoldSettings(); };
-                }
-                holdTray.Text = ReaderText.Get("浮页 · 双击打开阅读设置", "FloatLeaf · Double-click for reading settings");
-                holdTray.Visible = true;
+                ShowHoldTray();
             } else {
                 holdInput.Configure(false, 0, 0);
                 int style = GetWindowLong(source.Handle, ExtendedStyle);
@@ -122,12 +115,42 @@ namespace FloatLeaf
             Activate();
         }
 
+        private void ShowHoldTray()
+        {
+            if (holdTray == null) {
+                var menu = new Forms.ContextMenuStrip();
+                menu.Items.Add("", null, delegate { ExitHoldReading(); });
+                menu.Items.Add("", null, delegate { OpenHoldSettings(); });
+                holdTray = new Forms.NotifyIcon {
+                    Icon = System.Drawing.Icon.ExtractAssociatedIcon(typeof(ReaderWindow).Assembly.Location),
+                    ContextMenuStrip = menu
+                };
+                holdTray.DoubleClick += delegate { OpenHoldSettings(); };
+            }
+            holdTray.ContextMenuStrip.Items[0].Text = ReaderText.Get("退出按住阅读", "Exit hold-to-read");
+            holdTray.ContextMenuStrip.Items[1].Text = ReaderText.Get("阅读设置", "Reading settings");
+            holdTray.Text = ReaderText.Get("浮页 · 右键退出按住阅读", "FloatLeaf · Right-click to exit hold-to-read");
+            holdTray.Visible = true;
+        }
+
+        private void ExitHoldReading()
+        {
+            if (!HoldArmed) return;
+            prefs.HoldReading = false;
+            SyncHoldReading(IsReading());
+            Activate();
+            reading.Focus();
+            SaveState();
+        }
+
         private void DisposeHoldReading()
         {
             if (holdInput != null) holdInput.Dispose();
             if (holdTray != null) {
                 var icon = holdTray.Icon;
+                var menu = holdTray.ContextMenuStrip;
                 holdTray.Dispose();
+                menu.Dispose();
                 if (icon != null) icon.Dispose();
             }
         }

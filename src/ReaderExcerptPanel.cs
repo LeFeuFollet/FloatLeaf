@@ -59,12 +59,16 @@ namespace FloatLeaf
                 var passages = (ItemsControl)XamlReader.Parse(ExcerptList);
                 AutomationProperties.SetName(passages, selected.Title);
                 AutomationProperties.SetAutomationId(passages, "ExcerptEntries");
-                passages.Resources["ExcerptTargetHint"] = ReaderText.Get("回到原文", "Go to passage");
-                passages.AddHandler(Button.ClickEvent, new RoutedEventHandler(delegate(object sender, RoutedEventArgs e) {
-                    var button = e.OriginalSource as Button;
-                    var entry = button == null ? null : button.DataContext as ExcerptStore.Entry;
-                    if (entry != null) openPassage(selected, entry);
-                }));
+                if (String.IsNullOrWhiteSpace(selected.BookPath)) {
+                    passages.ItemTemplate = (DataTemplate)XamlReader.Parse(SavedTextTemplate);
+                } else {
+                    passages.Resources["ExcerptTargetHint"] = ReaderText.Get("回到原文", "Go to passage");
+                    passages.AddHandler(Button.ClickEvent, new RoutedEventHandler(delegate(object sender, RoutedEventArgs e) {
+                        var button = e.OriginalSource as Button;
+                        var entry = button == null ? null : button.DataContext as ExcerptStore.Entry;
+                        if (entry != null) openPassage(selected, entry);
+                    }));
+                }
                 passages.ItemsSource = selected.Entries;
                 body.Children.Add(passages);
                 return;
@@ -74,9 +78,9 @@ namespace FloatLeaf
             var titles = books.ToLookup(book => book.Title, StringComparer.CurrentCultureIgnoreCase);
             foreach (var book in books) {
                 string name = book.Title;
-                if (titles[book.Title].Skip(1).Any()) {
-                    string file = book.BookPath == null ? ReaderText.Get("内置试读", "Built-in sample") : Path.GetFileName(book.BookPath);
-                    if (book.BookPath != null && titles[book.Title].Any(other => other != book &&
+                if (!String.IsNullOrWhiteSpace(book.BookPath) && titles[book.Title].Skip(1).Any()) {
+                    string file = Path.GetFileName(book.BookPath);
+                    if (titles[book.Title].Any(other => other != book &&
                         String.Equals(Path.GetFileName(other.BookPath), file, StringComparison.OrdinalIgnoreCase)))
                         file = book.BookPath;
                     name += " · " + file;
@@ -108,6 +112,15 @@ namespace FloatLeaf
             scroller.SetResourceReference(FrameworkElement.StyleProperty, "PanelScroll");
             body.Children.Add(scroller);
         }
+
+        private const string SavedTextTemplate = @"
+<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+  <StackPanel Margin='5,5,11,12'>
+    <TextBlock Text='{Binding ChapterTitle}' Foreground='{DynamicResource PanelMuted}' FontSize='11' TextWrapping='Wrap'/>
+    <TextBox Text='{Binding Text, Mode=OneWay}' IsReadOnly='True' TextWrapping='Wrap' Padding='0' Margin='0,3,0,0'
+             FontSize='14' Background='Transparent' BorderThickness='0' Foreground='{DynamicResource PanelInk}'/>
+  </StackPanel>
+</DataTemplate>";
 
         private const string ExcerptList = @"
 <ItemsControl xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'

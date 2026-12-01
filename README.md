@@ -4,7 +4,7 @@
 </picture>
 
 <p align="center">
-  <strong><a href="https://github.com/LeFeuFollet/FloatLeaf/releases/latest/download/FloatLeaf-Windows.zip">下载 Windows 便携版 ↓</a></strong>
+  <strong><a href="https://github.com/LeFeuFollet/FloatLeaf_epubReader/releases/latest/download/FloatLeaf-Windows.zip">下载 Windows 便携版 ↓</a></strong>
   &nbsp;·&nbsp; <a href="docs/guide.md#macos">macOS 版</a>
 </p>
 
@@ -16,11 +16,19 @@
 
 点顶栏的方框开启自动隐藏。鼠标移出时，阅读窗口会隐藏，移回原来的位置就会出现。
 
-Windows 版也可以在设置里开启「按住快捷键阅读」。按住 `Alt+X` 显示书页，用 `←`、`→` 或鼠标滚轮翻页，松开 Alt 或 X 就隐藏。三个快捷键都可以点开后重新录入。
-
 <p align="center">
   <img src="docs/hover-hide.gif" width="740" alt="鼠标移开后，底下编辑器里的六行字完整露出。移回原处，《基督山伯爵》的书页重新出现。">
 </p>
+
+## 按住阅读
+
+按住 `Alt+Q`（Mac 上是 `⌥Q`）显示书页，松手就隐藏。鼠标可以留在别的窗口，用 `J`、`L` 或滚轮翻页。想用单键，在阅读设置里选「单键」，默认是 `C`。
+
+<p align="center">
+  <img src="docs/hold-to-read.gif" width="740" alt="在编辑器里按住 Alt+Q 显示书页，鼠标留在窗外翻页，松开后书窗隐藏。">
+</p>
+
+Windows 上按住显示键时按 `Esc` 可退出这个模式，也可以右键托盘图标，选「退出按住阅读」。
 
 ## 透明度
 
@@ -66,6 +74,6 @@ Windows 版也可以在设置里开启「按住快捷键阅读」。按住 `Alt+
 
 ---
 
-[使用指南](docs/guide.md) · [从源码构建](docs/guide.md#从源码构建) · [历史版本源码](https://github.com/LeFeuFollet/FloatLeaf/tags) · [反馈问题](https://github.com/LeFeuFollet/FloatLeaf/issues)
+[使用指南](docs/guide.md) · [从源码构建](docs/guide.md#从源码构建) · [历史版本源码](https://github.com/LeFeuFollet/FloatLeaf_epubReader/tags) · [反馈问题](https://github.com/LeFeuFollet/FloatLeaf_epubReader/issues)
 
 源码采用 [MIT 许可证](LICENSE)。[内置字体与许可](assets/fonts/README.md)

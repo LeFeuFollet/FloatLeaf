@@ -31,7 +31,13 @@ namespace FloatLeaf
         public bool Pinned { get; set; }
         public bool HoverHide { get; set; }
         public bool HoldReading { get; set; }
-        public ReaderShortcut HoldShortcut { get; set; }
+        internal bool SingleHold { get; set; }
+        internal ReaderShortcut SingleShortcut { get; set; }
+        internal ReaderShortcut ComboShortcut { get; set; }
+        public ReaderShortcut HoldShortcut {
+            get { return SingleHold ? SingleShortcut : ComboShortcut; }
+            set { if (SingleHold) SingleShortcut = value; else ComboShortcut = value; }
+        }
         public ReaderShortcut PreviousShortcut { get; set; }
         public ReaderShortcut NextShortcut { get; set; }
         public double WindowLeft { get; set; }
@@ -58,7 +64,8 @@ namespace FloatLeaf
             ChineseFontId = ReaderFonts.DefaultChineseId;
             EnglishFontId = ReaderFonts.DefaultEnglishId;
             Pinned = true;
-            HoldShortcut = ReaderShortcut.DefaultHold;
+            SingleShortcut = ReaderShortcut.DefaultSingle;
+            ComboShortcut = ReaderShortcut.DefaultHold;
             PreviousShortcut = ReaderShortcut.DefaultPrevious;
             NextShortcut = ReaderShortcut.DefaultNext;
             WindowLeft = double.NaN;
@@ -67,11 +74,21 @@ namespace FloatLeaf
             WindowHeight = 496;
         }
 
+        internal static string DataDirectory
+        {
+            get {
+                string directory = Environment.GetEnvironmentVariable("FLOATLEAF_DATA_DIR");
+                if (!string.IsNullOrWhiteSpace(directory)) return Path.GetFullPath(directory);
+                string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                return string.IsNullOrEmpty(local) ? null : Path.Combine(local, "FloatLeaf");
+            }
+        }
+
         public static ReaderStore Load()
         {
-            string directory = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            string directory = DataDirectory;
             if (string.IsNullOrEmpty(directory)) return new ReaderStore(null);
-            return ReadFile(Path.Combine(directory, "FloatLeaf", "settings.xml"));
+            return ReadFile(Path.Combine(directory, "settings.xml"));
         }
 
         private static ReaderStore ReadFile(string path)
@@ -105,17 +122,7 @@ namespace FloatLeaf
                 store.Pinned = Flag(root, "pinned", store.Pinned);
                 store.HoverHide = Flag(root, "hoverHide", store.HoverHide);
                 store.HoldReading = Flag(root, "holdReading", false);
-                store.HoldShortcut = ReadShortcut(root, "hold", store.HoldShortcut);
-                store.PreviousShortcut = ReadShortcut(root, "previous", store.PreviousShortcut);
-                store.NextShortcut = ReadShortcut(root, "next", store.NextShortcut);
-                if (root.Attribute("previousKey") == null && root.Attribute("nextKey") == null &&
-                    store.HoldShortcut.Key == 0x77 && store.HoldShortcut.Modifiers == 6)
-                    store.HoldShortcut = ReaderShortcut.DefaultHold; // Migrate the original Ctrl+Shift+F8 default.
-                if (ReaderShortcut.Validate(store.HoldShortcut, store.PreviousShortcut, store.NextShortcut) != null) {
-                    store.HoldShortcut = ReaderShortcut.DefaultHold;
-                    store.PreviousShortcut = ReaderShortcut.DefaultPrevious;
-                    store.NextShortcut = ReaderShortcut.DefaultNext;
-                }
+                store.ReadShortcuts(root);
                 store.WindowLeft = Number(root, "left", store.WindowLeft, -1000000, 1000000);
                 store.WindowTop = Number(root, "top", store.WindowTop, -1000000, 1000000);
                 store.WindowWidth = Number(root, "width", store.WindowWidth, 1, 100000);
@@ -162,6 +169,61 @@ namespace FloatLeaf
             if (!int.TryParse((string)node.Attribute(prefix + "Modifiers"), out modifiers)) modifiers = fallback.Modifiers;
             var shortcut = new ReaderShortcut(key, modifiers);
             return shortcut.IsValid ? shortcut : fallback;
+        }
+
+        private void ReadShortcuts(XElement root)
+        {
+            if (root.Attribute("singleHold") == null) {
+                MigrateShortcuts(root);
+            } else {
+                SingleHold = Flag(root, "singleHold", false);
+                var active = ReadShortcut(root, "hold", HoldShortcut);
+                var single = ReadShortcut(root, "single", SingleHold ? active : SingleShortcut);
+                var combo = ReadShortcut(root, "combo", SingleHold ? ComboShortcut : active);
+                if (single.Modifiers == 0) SingleShortcut = single;
+                if (combo.Modifiers != 0) ComboShortcut = combo;
+                PreviousShortcut = ReadShortcut(root, "previous", PreviousShortcut);
+                NextShortcut = ReadShortcut(root, "next", NextShortcut);
+            }
+            if (ReaderShortcut.Validate(HoldShortcut, PreviousShortcut, NextShortcut) != null) {
+                HoldShortcut = SingleHold ? ReaderShortcut.DefaultSingle : ReaderShortcut.DefaultHold;
+                PreviousShortcut = ReaderShortcut.DefaultPrevious;
+                NextShortcut = ReaderShortcut.DefaultNext;
+            }
+        }
+
+        private void MigrateShortcuts(XElement root)
+        {
+            var altX = new ReaderShortcut('X', 1);
+            var left = new ReaderShortcut(0x25, 0);
+            var right = new ReaderShortcut(0x27, 0);
+            var hold = ReadShortcut(root, "hold", altX);
+            var previous = ReadShortcut(root, "previous", left);
+            var next = ReadShortcut(root, "next", right);
+            bool originalF8 = root.Attribute("previousKey") == null && root.Attribute("nextKey") == null &&
+                hold.Key == 0x77 && hold.Modifiers == 6;
+
+            // Adopt each new default only if the user's other shortcuts still work.
+            if ((hold.Equals(altX) || originalF8) && ReaderShortcut.Validate(ReaderShortcut.DefaultHold, previous, next) == null)
+                hold = ReaderShortcut.DefaultHold;
+            if (previous.Equals(left) && ReaderShortcut.Validate(hold, ReaderShortcut.DefaultPrevious, next) == null)
+                previous = ReaderShortcut.DefaultPrevious;
+            if (next.Equals(right) && ReaderShortcut.Validate(hold, previous, ReaderShortcut.DefaultNext) == null)
+                next = ReaderShortcut.DefaultNext;
+            SingleHold = hold.Modifiers == 0;
+            HoldShortcut = hold;
+            PreviousShortcut = previous;
+            NextShortcut = next;
+
+            // A custom page key can already occupy C or Q in the newly available mode.
+            if (!SingleHold && ReaderShortcut.Validate(SingleShortcut, previous, next) != null)
+                SingleShortcut = new ReaderShortcut(hold.Key, 0);
+            if (SingleHold && ReaderShortcut.Validate(ComboShortcut, previous, next) != null) {
+                foreach (int modifier in new[] { 1, 2, 4 }) {
+                    var combo = new ReaderShortcut(hold.Key, modifier);
+                    if (ReaderShortcut.Validate(combo, previous, next) == null) { ComboShortcut = combo; break; }
+                }
+            }
         }
 
         private static bool Flag(XElement node, string name, bool fallback)
@@ -266,6 +328,8 @@ namespace FloatLeaf
                 new XAttribute("pinned", Pinned), new XAttribute("showFutureMatches", ShowFutureMatches),
                 new XAttribute("hoverHide", HoverHide), new XAttribute("holdReading", HoldReading),
                 new XAttribute("holdKey", HoldShortcut.Key), new XAttribute("holdModifiers", HoldShortcut.Modifiers),
+                new XAttribute("singleHold", SingleHold), new XAttribute("singleKey", SingleShortcut.Key),
+                new XAttribute("comboKey", ComboShortcut.Key), new XAttribute("comboModifiers", ComboShortcut.Modifiers),
                 new XAttribute("previousKey", PreviousShortcut.Key), new XAttribute("previousModifiers", PreviousShortcut.Modifiers),
                 new XAttribute("nextKey", NextShortcut.Key), new XAttribute("nextModifiers", NextShortcut.Modifiers),
                 new XAttribute("width", WindowWidth), new XAttribute("height", WindowHeight));

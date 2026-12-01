@@ -179,15 +179,7 @@ namespace FloatLeaf
             BuildHeader();
             BuildArticle();
             BuildFooter();
-            welcome = new WelcomeView(ChooseFile, delegate {
-                ++openRequest;
-                EndSearch();
-                book = App.Sample();
-                bookPath = null;
-                ClearNotice();
-                RenderChapter(0, 0);
-                RevealControls();
-            }, OpenBook);
+            welcome = new WelcomeView(ChooseFile, OpenBook);
             Grid.SetRow(welcome, 1);
             Grid.SetRowSpan(welcome, 2);
             layout.Children.Add(welcome);
@@ -495,8 +487,7 @@ namespace FloatLeaf
             ExcerptLocation passage;
             string error = null;
             try {
-                if (target == null) target = group.BookPath == null ? App.Sample() :
-                    await Task.Run(() => EpubBook.Load(group.BookPath));
+                if (target == null) target = await Task.Run(() => EpubBook.Load(group.BookPath));
                 passage = await Task.Run(() => ExcerptLocation.Find(target, entry));
                 if (passage == null)
                     error = ReaderText.Get("无法确定这条摘抄在原书中的位置。", "The original passage could not be identified.");
@@ -536,8 +527,7 @@ namespace FloatLeaf
             excerptFeedback.Stop();
             chapter = Math.Max(0, Math.Min(index, book.Chapters.Count - 1));
             Title = book.Title + ReaderText.Get(" · 浮页", " · FloatLeaf");
-            string label = bookPath == null ? book.Title + ReaderText.Get("  ·  内置试读", "  ·  Sample") : book.Title;
-            reading.LoadChapter(label, book.Chapters[chapter], anchor, fraction);
+            reading.LoadChapter(book.Title, book.Chapters[chapter], anchor, fraction);
             UpdateNavigation();
         }
 
@@ -794,7 +784,7 @@ namespace FloatLeaf
             source = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
             source.AddHook(WindowMessage);
             holdInput = new HoldReadingInput(source.Handle,
-                delegate { return !closed && HoldArmed && IsReading(); }, ShowHeldPage, TurnHeldWheel, TurnPage);
+                delegate { return !closed && HoldArmed && IsReading(); }, ShowHeldPage, TurnHeldWheel, TurnPage, ExitHoldReading);
             if (RegisterHotKey(source.Handle, ToggleKey, 0x4003, 0x52))
                 toggleShortcut = new ReaderShortcut(0x52, 3);
             else if (RegisterHotKey(source.Handle, ToggleKey, 0x4003, 0x78))

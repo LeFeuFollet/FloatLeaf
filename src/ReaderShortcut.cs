@@ -5,9 +5,11 @@ namespace FloatLeaf
 {
     internal struct ReaderShortcut
     {
-        internal static readonly ReaderShortcut DefaultHold = new ReaderShortcut(0x58, 1);
-        internal static readonly ReaderShortcut DefaultPrevious = new ReaderShortcut(0x25, 0);
-        internal static readonly ReaderShortcut DefaultNext = new ReaderShortcut(0x27, 0);
+        internal const int EscapeKey = 0x1B;
+        internal static readonly ReaderShortcut DefaultHold = new ReaderShortcut('Q', 1);
+        internal static readonly ReaderShortcut DefaultSingle = new ReaderShortcut('C', 0);
+        internal static readonly ReaderShortcut DefaultPrevious = new ReaderShortcut('J', 0);
+        internal static readonly ReaderShortcut DefaultNext = new ReaderShortcut('L', 0);
 
         internal readonly int Key;
         internal readonly int Modifiers;
@@ -20,10 +22,7 @@ namespace FloatLeaf
 
         internal static ReaderShortcut FromEvent(KeyEventArgs e)
         {
-            var key = e.Key;
-            if (key == System.Windows.Input.Key.System) key = e.SystemKey;
-            else if (key == System.Windows.Input.Key.ImeProcessed) key = e.ImeProcessedKey;
-            else if (key == System.Windows.Input.Key.DeadCharProcessed) key = e.DeadCharProcessedKey;
+            var key = e.Key == System.Windows.Input.Key.System ? e.SystemKey : e.Key;
             // WPF ModifierKeys and RegisterHotKey use the same Alt/Ctrl/Shift/Win bits.
             return new ReaderShortcut(KeyInterop.VirtualKeyFromKey(key), (int)e.KeyboardDevice.Modifiers);
         }
@@ -37,7 +36,7 @@ namespace FloatLeaf
         {
             get {
                 return (Modifiers & ~7) == 0 && Key >= 8 && Key <= 254 && !IsModifier(Key) &&
-                    Key != 0x7B && Key != 0xE5 && Key != 0xE7 && !(Key == 0x2E && (Modifiers & 3) == 3);
+                    Key != EscapeKey && Key != 0x7B && Key != 0xE7 && !(Key == 0x2E && (Modifiers & 3) == 3);
             }
         }
 

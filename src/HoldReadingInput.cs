@@ -15,6 +15,7 @@ namespace FloatLeaf
         private readonly Func<bool> canBegin;
         private readonly Action<bool> visibilityChanged;
         private readonly Action<int> wheelDelta, turnPage;
+        private readonly Action exitHold;
         private readonly Dispatcher dispatcher;
         private readonly DispatcherTimer checkRelease;
         private readonly HookProc mouseProc, keyProc;
@@ -24,17 +25,21 @@ namespace FloatLeaf
         private IntPtr mouseHook, keyHook;
         private int hotKeyId, modifiers, key, holdNumber;
         private bool releaseQueued;
+        private DispatcherOperation exitRequest;
 
         internal bool Registered { get { return hotKeyId != 0; } }
         internal bool Held { get { return mouseHook != IntPtr.Zero; } }
+        private bool AcceptsInput { get { return Held && !releaseQueued && exitRequest == null; } }
 
-        internal HoldReadingInput(IntPtr hwnd, Func<bool> canBegin, Action<bool> visibilityChanged, Action<int> wheelDelta, Action<int> turnPage)
+        internal HoldReadingInput(IntPtr hwnd, Func<bool> canBegin, Action<bool> visibilityChanged,
+            Action<int> wheelDelta, Action<int> turnPage, Action exitHold)
         {
             window = hwnd;
             this.canBegin = canBegin;
             this.visibilityChanged = visibilityChanged;
             this.wheelDelta = wheelDelta;
             this.turnPage = turnPage;
+            this.exitHold = exitHold;
             dispatcher = Dispatcher.CurrentDispatcher;
             mouseProc = MouseInput;
             keyProc = KeyInput;
@@ -69,6 +74,7 @@ namespace FloatLeaf
                 if (!RegisterHotKey(window, nextId, NoRepeat | (uint)newModifiers, (uint)newKey)) return false;
             }
             if (Registered) UnregisterHotKey(window, hotKeyId);
+            if (exitRequest != null) { exitRequest.Abort(); exitRequest = null; }
             hotKeyId = nextId;
             modifiers = newModifiers;
             key = newKey;
@@ -81,6 +87,7 @@ namespace FloatLeaf
             if (message != WmHotKey || !Registered || wParam.ToInt32() != hotKeyId) return false;
             int chord = lParam.ToInt32();
             if ((chord >> 16) != key || (chord & 15) != modifiers) return true;
+            if (exitRequest != null) return true;
             if (releaseQueued) EndHold(true);
             if (Held || !canBegin() || !Down(key) || CurrentModifiers() != modifiers) return true;
             IntPtr module = GetModuleHandle(null);
@@ -91,10 +98,11 @@ namespace FloatLeaf
                 UnhookKeysWhenIdle();
                 return true;
             }
-            // If a page key was already down, its repeats and release belong to the foreground app.
+            // A key already down belongs to the foreground app until its release.
             passedKeys.Clear();
             if (Down(previous.Key)) passedKeys.Add(previous.Key);
             if (Down(next.Key)) passedKeys.Add(next.Key);
+            if (Down(ReaderShortcut.EscapeKey)) passedKeys.Add(ReaderShortcut.EscapeKey);
             holdNumber++;
             checkRelease.Start();
             visibilityChanged(true);
@@ -125,7 +133,7 @@ namespace FloatLeaf
                     UnhookKeysWhenIdle();
                     return new IntPtr(1);
                 }
-                if (Held && !releaseQueued && (vk == key || ReleasesModifier(vk, 1, 0x12, 0xA4) ||
+                if (AcceptsInput && (vk == key || ReleasesModifier(vk, 1, 0x12, 0xA4) ||
                     ReleasesModifier(vk, 2, 0x11, 0xA2) || ReleasesModifier(vk, 4, 0x10, 0xA0))) {
                     releaseQueued = true;
                     int number = holdNumber;
@@ -135,7 +143,18 @@ namespace FloatLeaf
                 }
             } else if (kind == WmKeyDown || kind == WmSysKeyDown) {
                 if (capturedKeys.Contains(vk)) return new IntPtr(1);
-                if (Held && !releaseQueued && (vk == previous.Key || vk == next.Key) && !passedKeys.Contains(vk)) {
+                if (AcceptsInput && vk == ReaderShortcut.EscapeKey && !passedKeys.Contains(vk) && HoldKeysDown()) {
+                    capturedKeys.Add(vk);
+                    // Unregistering while the trigger is down must not leak its repeats or key-up.
+                    capturedKeys.Add(key);
+                    exitRequest = dispatcher.BeginInvoke(DispatcherPriority.Send, new Action(delegate {
+                        exitRequest = null;
+                        DeliverInput();
+                        exitHold();
+                    }));
+                    return new IntPtr(1);
+                }
+                if (AcceptsInput && (vk == previous.Key || vk == next.Key) && !passedKeys.Contains(vk)) {
                     int pressed = CurrentModifiers();
                     int direction = 0;
                     if (vk == previous.Key && pressed == (modifiers | previous.Modifiers)) direction = -1;
@@ -159,7 +178,7 @@ namespace FloatLeaf
 
         private IntPtr MouseInput(int code, IntPtr message, IntPtr data)
         {
-            if (code >= 0 && Held && !releaseQueued && message.ToInt32() == WmMouseWheel && HoldKeysDown()) {
+            if (code >= 0 && AcceptsInput && message.ToInt32() == WmMouseWheel && HoldKeysDown()) {
                 // MSLLHOOKSTRUCT.mouseData follows POINT; its high word is a signed wheel delta.
                 int delta = (short)(Marshal.ReadInt32(data, 8) >> 16);
                 QueueInput(delegate { wheelDelta(delta); });
@@ -173,7 +192,7 @@ namespace FloatLeaf
             if (pendingInput.Count == 0) {
                 int number = holdNumber;
                 dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(delegate {
-                    if (Held && !releaseQueued && number == holdNumber) DeliverInput();
+                    if (AcceptsInput && number == holdNumber) DeliverInput();
                 }));
             }
             pendingInput.Enqueue(action);
@@ -186,7 +205,7 @@ namespace FloatLeaf
 
         private void UnhookKeysWhenIdle()
         {
-            // Keep ownership of an intercepted page key until its matching up, even if the book is hidden.
+            // A consumed down keeps its matching up, including after the book hides or the mode exits.
             if (!Held && capturedKeys.Count == 0 && keyHook != IntPtr.Zero) {
                 UnhookWindowsHookEx(keyHook);
                 keyHook = IntPtr.Zero;
