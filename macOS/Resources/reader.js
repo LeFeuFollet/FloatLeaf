@@ -4,11 +4,14 @@
   const byId = id => document.getElementById(id);
   const viewport = byId("viewport");
   const body = byId("paragraphs");
+  const flow = byId("flow");
   const note = byId("note");
   const menu = byId("selection-menu");
   const root = document.documentElement;
   let revision = 0;
   let paged = false;
+  let pageIndex = 0;
+  let pageShift = 0;
   let anchor = { paragraph: 0, offset: 0 };
   let paragraphs = [];
   let selection = null;
@@ -50,20 +53,30 @@
   }
 
   const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
-  const gap = () => parseFloat(getComputedStyle(byId("flow")).columnGap);
+  const gap = () => parseFloat(getComputedStyle(flow).columnGap);
   const pitch = () => paged ? viewport.clientWidth + gap() : viewport.clientHeight;
+  function columnOf(rect) {
+    return Math.max(0, Math.floor((rect.left - viewport.getBoundingClientRect().left + pageShift + .5) / pitch()));
+  }
+
   function pageCount() {
     if (!pitch()) return 1;
-    return Math.max(1, paged
-      ? Math.round((viewport.scrollWidth + gap()) / pitch())
-      : Math.ceil(viewport.scrollHeight / pitch()));
+    if (!paged) return Math.max(1, Math.ceil(viewport.scrollHeight / pitch()));
+    const last = body.lastElementChild;
+    return last ? columnOf(charRect(last, paragraphs[paragraphs.length - 1].text.length)) + 1 : 1;
+  }
+
+  function displayPage(index) {
+    pageIndex = clamp(index, 0, pageCount() - 1);
+    pageShift = pageIndex * pitch();
+    flow.style.transform = "translateX(" + -pageShift + "px)";
   }
 
   function currentPage() {
     if (!pitch()) return 1;
     if (!paged && viewport.scrollTop > 0 && viewport.scrollTop + viewport.clientHeight >= viewport.scrollHeight - 1)
       return pageCount();
-    return (paged ? Math.round(viewport.scrollLeft / pitch()) : Math.floor(viewport.scrollTop / pitch())) + 1;
+    return (paged ? pageIndex : Math.floor(viewport.scrollTop / pitch())) + 1;
   }
 
   function lowerBound(count, predicate) {
@@ -78,7 +91,7 @@
   }
 
   function firstVisible() {
-    if (!body.children.length || (!viewport.scrollTop && !viewport.scrollLeft))
+    if (!body.children.length || (paged ? pageIndex === 0 : !viewport.scrollTop))
       return { paragraph: 0, offset: 0 };
     const bounds = viewport.getBoundingClientRect();
     const visible = rect => paged ? rect.right > bounds.left + .1 : rect.bottom > bounds.top + .1;
@@ -94,7 +107,13 @@
   function report() {
     pendingReport = 0;
     if (!viewport.clientWidth || !viewport.clientHeight || !revision) return;
-    anchor = heldAnchor && !heldAnchor.atEnd ? heldAnchor : firstVisible();
+    let visible = false;
+    if (heldAnchor && !heldAnchor.atEnd && body.children[heldAnchor.paragraph]) {
+      const glyph = charRect(body.children[heldAnchor.paragraph], heldAnchor.offset);
+      const bounds = viewport.getBoundingClientRect();
+      visible = glyph.right > bounds.left && glyph.left < bounds.right && glyph.bottom > bounds.top && glyph.top < bounds.bottom;
+    }
+    anchor = visible ? heldAnchor : firstVisible();
     const position = { ...anchor, page: currentPage(), pages: pageCount() };
     const key = JSON.stringify(position);
     if (key !== lastPosition) {
@@ -109,20 +128,23 @@
 
   function jump(location) {
     if (!viewport.clientWidth || !viewport.clientHeight) return;
-    if (location.atEnd) {
-      viewport.scrollLeft = paged ? viewport.scrollWidth : 0;
-      viewport.scrollTop = paged ? 0 : viewport.scrollHeight;
+    if (paged) {
+      // A WKWebView can attach after its document is loaded. Give WebKit a definite
+      // fragment height and use actual glyph columns rather than a parent's scrollWidth.
+      flow.style.height = viewport.clientHeight + "px";
+      let target = 0;
+      if (location.atEnd) target = pageCount() - 1;
+      else if ((location.paragraph || location.offset || location.highlight) && body.children[location.paragraph])
+        target = columnOf(charRect(body.children[location.paragraph], location.offset));
+      displayPage(target);
+    } else if (location.atEnd) {
+      viewport.scrollTop = viewport.scrollHeight;
     } else if (!location.paragraph && !location.offset && !location.highlight) {
-      viewport.scrollLeft = viewport.scrollTop = 0;
+      viewport.scrollTop = 0;
     } else if (body.children[location.paragraph]) {
       const rect = charRect(body.children[location.paragraph], location.offset);
       const bounds = viewport.getBoundingClientRect();
-      if (paged) {
-        const x = rect.left - bounds.left + viewport.scrollLeft;
-        viewport.scrollLeft = Math.floor((x + .5) / pitch()) * pitch();
-      } else {
-        viewport.scrollTop += rect.top - bounds.top - 1;
-      }
+      viewport.scrollTop += rect.top - bounds.top - 1;
     }
     queueReport();
   }
@@ -155,13 +177,14 @@
     heldAnchor = null;
     closeNote();
     clearSelection();
-    const before = paged ? viewport.scrollLeft : viewport.scrollTop;
-    const maximum = paged ? viewport.scrollWidth - viewport.clientWidth : viewport.scrollHeight - viewport.clientHeight;
-    if ((direction < 0 && before <= 1) || (direction > 0 && before >= maximum - 1)) {
+    const before = paged ? pageIndex : viewport.scrollTop;
+    const maximum = paged ? pageCount() - 1 : viewport.scrollHeight - viewport.clientHeight;
+    const epsilon = paged ? 0 : 1;
+    if ((direction < 0 && before <= epsilon) || (direction > 0 && before >= maximum - epsilon)) {
       post("boundary", { direction });
       return;
     }
-    if (paged) viewport.scrollLeft = (currentPage() - 1 + direction) * pitch();
+    if (paged) displayPage(pageIndex + direction);
     else viewport.scrollTop += direction * viewport.clientHeight;
     queueReport();
   }
@@ -278,6 +301,11 @@
     byId("close-note").setAttribute("aria-label", style.english ? "Close" : "关闭");
     viewport.setAttribute("aria-label", style.english ? "Book text" : "正文");
     paged = style.paged;
+    if (!paged) {
+      pageIndex = pageShift = 0;
+      flow.style.transform = "";
+      flow.style.height = "";
+    }
     closeNote();
     menu.hidden = true;
     jump(saved);
