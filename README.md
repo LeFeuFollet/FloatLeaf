@@ -1,6 +1,6 @@
 <picture>
   <source media="(max-width: 600px)" srcset="docs/reading-preview-mobile.png">
-  <img src="docs/reading-preview.png" alt="FloatLeaf 浮页，Windows 悬浮 EPUB 阅读器。深绿色背景上的半透明窗口里是《浮页》第一章「读书人的事不叫摸」，正文写着「上班不摸鱼，那我不白上了」和「摸了......」。">
+  <img src="docs/reading-preview.png" alt="FloatLeaf 浮页，摸鱼专用epub阅读器。深绿色背景上的半透明窗口里是《浮页》第一章「读书人的事不叫摸」，正文写着「上班不摸鱼，那我不白上了」和「摸了......」。">
 </picture>
 
 <p align="center">
