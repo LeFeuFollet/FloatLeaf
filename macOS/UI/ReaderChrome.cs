@@ -82,6 +82,18 @@ public sealed partial class ReaderWindow
         reading.Add(Item(L("返回原段", "Return to reading position"), "back", Key.Left, KeyModifiers.Alt));
         reading.Add(Item(L("摘抄本", "Notebook"), "excerpts", Key.B));
         reading.Add(Item(L("阅读设置…", "Reading settings…"), "settings", Key.OemComma));
+        var dock = new NativeMenu();
+        if (prefs.Shortcuts.Enabled) {
+            NativeMenuItem ExitItem()
+            {
+                var item = new NativeMenuItem(L("退出按住阅读", "Exit hold-to-read"));
+                item.Click += (_, _) => ExitHoldReading();
+                return item;
+            }
+            reading.Add(ExitItem());
+            dock.Add(ExitItem());
+        }
+        NativeDock.SetMenu(Application.Current!, dock);
         var reset = new NativeMenuItem(L("恢复默认透明度", "Restore default opacity"));
         reset.Click += (_, _) => {
             prefs.Page = prefs.Page with { TextOpacity = .8, PaperOpacity = .18 };

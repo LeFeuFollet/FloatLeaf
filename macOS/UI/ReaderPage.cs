@@ -47,6 +47,7 @@ internal sealed class ReaderPage : NativeControlHost
     private GCHandle context;
     private IntPtr view;
     private bool ready;
+    private (MacShortcut Previous, MacShortcut Next)? pageKeys;
     private PageStyle style = new();
     private EpubChapter? chapter;
     private string bookTitle = "";
@@ -88,6 +89,21 @@ internal sealed class ReaderPage : NativeControlHost
     }
 
     internal void Turn(int direction) => Send(new { kind = "turn", direction });
+
+    internal void SetPageKeys(MacShortcut previous, MacShortcut next)
+    {
+        if (pageKeys == (previous, next)) return;
+        pageKeys = (previous, next);
+        SendPageKeys();
+    }
+
+    private void SendPageKeys()
+    {
+        if (pageKeys is not { } keys) return;
+        Send(new { kind = "pageKeys",
+            previous = new { code = keys.Previous.WebCode, modifiers = keys.Previous.Modifiers },
+            next = new { code = keys.Next.WebCode, modifiers = keys.Next.Modifiers } });
+    }
 
     internal void Apply(PageStyle style)
     {
@@ -135,6 +151,7 @@ internal sealed class ReaderPage : NativeControlHost
         {
             ready = true;
             Send(new { kind = "style", style });
+            SendPageKeys();
             SendChapter();
             return;
         }

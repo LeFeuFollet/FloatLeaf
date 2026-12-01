@@ -5,7 +5,7 @@
 
 <p align="center">
   <strong><a href="https://github.com/LeFeuFollet/FloatLeaf_epubReader/releases/latest/download/FloatLeaf-Windows.zip">下载 Windows 便携版 ↓</a></strong>
-  &nbsp;·&nbsp; <a href="docs/guide.md#macos">macOS 版</a>
+  &nbsp;·&nbsp; <strong><a href="https://github.com/LeFeuFollet/FloatLeaf_epubReader/releases/latest/download/FloatLeaf-macOS-arm64.dmg">下载 macOS 版（Apple 芯片）↓</a></strong>
 </p>
 
 浮页是一个可以置顶的 EPUB 阅读器。把电子书拖进小窗就能读。
@@ -28,7 +28,7 @@
   <img src="docs/hold-to-read.gif" width="740" alt="在编辑器里按住 Alt+Q 显示书页，鼠标留在窗外翻页，松开后书窗隐藏。">
 </p>
 
-Windows 上按住显示键时按 `Esc` 可退出这个模式，也可以右键托盘图标，选「退出按住阅读」。
+想回到普通阅读，按住显示键时点一下 `Esc`。书窗已经隐藏时，也可以右键 Windows 托盘或 Mac 程序坞里的浮页图标，选「退出按住阅读」。
 
 ## 透明度
 

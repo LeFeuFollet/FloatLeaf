@@ -33,6 +33,8 @@ public sealed partial class ReaderWindow
     (StackPanel Fixed, StackPanel Rows) OpenPanel(string name, string title)
     {
         CancelSearch();
+        ResetShortcutRecorder();
+        DisarmHoldReading();
         Conceal(false);
         view = name;
         reader.IsVisible = false;
@@ -211,6 +213,7 @@ public sealed partial class ReaderWindow
         Option(L("阅读方式", "Reading mode"), prefs.Page.Paged ? L("左右翻页", "Pages") : L("上下滚动", "Scroll"),
             () => Update(prefs.Page with { Paged = !prefs.Page.Paged }));
         Option(L("默认显示后文", "Show later excerpts"), OnOff(prefs.ShowFuture), () => { prefs.ShowFuture = !prefs.ShowFuture; PreferencesChanged(); });
+        AddHoldSettings(rows);
         FontChoice(true); FontChoice(false);
         ColorChoice(true); ColorChoice(false);
         Option(L("界面语言", "Language"), L("中文", "English"), () => {

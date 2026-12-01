@@ -10,6 +10,7 @@
   const root = document.documentElement;
   let revision = 0;
   let paged = false;
+  let pageKeys = [{ code: "KeyJ", modifiers: 0 }, { code: "KeyL", modifiers: 0 }];
   let anchor = { paragraph: 0, offset: 0 };
   let paragraphs = [];
   let selection = null;
@@ -412,12 +413,25 @@
 
   document.addEventListener("keydown", e => {
     if (e.defaultPrevented) return;
+    const target = e.target instanceof Element ? e.target : document.body;
+    if (target.closest('input, textarea, [contenteditable="true"]')) return;
     if (e.key === "Escape") {
       if (!note.hidden) closeNote(true);
       else if (!menu.hidden) clearSelection();
       else post("shortcut", { name: "escape" });
       e.preventDefault();
       return;
+    }
+    const modifiers = Number(e.altKey) | (Number(e.ctrlKey) << 1) |
+      (Number(e.shiftKey) << 2) | (Number(e.metaKey) << 3);
+    if (!note.contains(target) && !menu.contains(target) &&
+        !((e.code === "Space" || e.code === "Enter") && target.closest('button, [role="button"]'))) {
+      const match = pageKeys.findIndex(key => key.code === e.code && key.modifiers === modifiers);
+      if (match !== -1) {
+        e.preventDefault();
+        if (!e.repeat) turn(match === 0 ? -1 : 1);
+        return;
+      }
     }
     if (e.metaKey && !e.altKey && !e.shiftKey) {
       const name = { o: "open", Home: "home", f: "search", d: "toc", ",": "settings", t: "pin", b: "excerpts" }[e.key];
@@ -428,11 +442,11 @@
       e.preventDefault(); post("shortcut", { name: "back" }); return;
     }
     if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
-    if ((e.key === "Enter" || e.key === " ") && e.target.matches('sup[role="button"]')) {
+    if ((e.key === "Enter" || e.key === " ") && target.matches('sup[role="button"]')) {
       e.preventDefault(); openNote(e.target); return;
     }
     if (note.contains(e.target) || menu.contains(e.target)) return;
-    const direction = { ArrowLeft: -1, ArrowRight: 1, PageUp: -1, PageDown: 1, " ": 1 }[e.key];
+    const direction = { PageUp: -1, PageDown: 1, " ": 1 }[e.key];
     if (direction) { e.preventDefault(); turn(direction); }
     else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
       const vertical = e.key === "ArrowUp" ? -1 : 1;
@@ -458,6 +472,7 @@
         case "show": buildChapter(command); break;
         case "go": go(command); break;
         case "turn": turn(command.direction); break;
+        case "pageKeys": pageKeys = [command.previous, command.next]; break;
         case "style": applyStyle(command.style); break;
       }
     }

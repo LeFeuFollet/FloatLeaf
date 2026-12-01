@@ -10,6 +10,7 @@ internal sealed class WindowPreferences
     public PageStyle Page { get; set; } = new() { ChineseFont = "Noto Serif SC", EnglishFont = "Source Serif 4" };
     public bool Pinned { get; set; } = true;
     public bool HoverHide { get; set; }
+    public MacReaderShortcuts Shortcuts { get; set; } = new();
     public bool ShowFuture { get; set; }
     public int? Left { get; set; }
     public int? Top { get; set; }
@@ -19,7 +20,11 @@ internal sealed class WindowPreferences
     internal static WindowPreferences Load()
     {
         if (!File.Exists(PathName)) return new();
-        try { return JsonSerializer.Deserialize<WindowPreferences>(File.ReadAllText(PathName)) ?? new(); }
+        try {
+            var prefs = JsonSerializer.Deserialize<WindowPreferences>(File.ReadAllText(PathName)) ?? new();
+            if (prefs.Shortcuts == null || prefs.Shortcuts.Validate() != null) prefs.Shortcuts = new();
+            return prefs;
+        }
         catch (JsonException) { return new(); }
     }
 

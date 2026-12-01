@@ -22,9 +22,9 @@ Windows 上全局快捷键被占用时，浮页会尝试备用组合。Mac 上�
 
 默认按 `J` 上一页、`L` 下一页，普通阅读窗口里也能用。按住显示键时，鼠标可以留在屏幕任意位置，用滚轮上翻或下翻。松开显示键，翻页键和滚轮便交还给原窗口。
 
-Windows 上，按住显示键时按一下 **Esc**，就会退出按住阅读，回到书里刚才的位置。书窗隐藏时，也可以右键系统托盘里的浮页图标，选「退出按住阅读」。双击图标可打开阅读设置。
+按住显示键时点一下 **Esc**，就会退出按住阅读，停在刚才那一页。书窗隐藏时，右键 Windows 托盘或 Mac 程序坞里的浮页图标，选「退出按住阅读」。Mac 上也可以从菜单栏的「阅读」菜单退出。
 
-Mac 上按 `⌘⌥R` 或点程序坞里的浮页图标可返回设置，关掉「按住快捷键阅读」即可。Mac 首次开启时，在「系统设置 → 隐私与安全性 → 辅助功能」中允许浮页，再回到设置开启。
+Mac 首次开启按住阅读时，到「系统设置 → 隐私与安全性 → 辅助功能」里允许浮页，再回到阅读设置开启。平时按 `⌘⌥R` 或点程序坞里的浮页图标就能回到设置。
 
 ## 搜索前文与后文
 
@@ -76,7 +76,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -Package
 
 ### macOS
 
-Apple 芯片的 Mac 使用 `FloatLeaf-macOS-arm64.dmg`，支持 macOS 15 及以上。登录 GitHub 下载 [Mac 1.3.0 安装包](https://github.com/LeFeuFollet/FloatLeaf_epubReader/actions/runs/46601936789/artifacts/15463663748)。解压后打开磁盘映像，把浮页拖到「应用程序」。自动构建使用临时签名，尚未经过 Apple 公证。
+适用于 Apple 芯片和 macOS 15 及以上。打开下载好的磁盘映像，把浮页拖进「应用程序」。当前版本使用临时签名，尚未经过 Apple 公证。[下载 Mac 安装包](https://github.com/LeFeuFollet/FloatLeaf_epubReader/releases/latest/download/FloatLeaf-macOS-arm64.dmg)
 
 按 `⌘O` 导入 EPUB，也可以把书拖进阅读窗口。书架、进度、字体和摘抄都在 `~/Library/Application Support/FloatLeaf/`，换 Mac 时可以连同这个文件夹一起迁移。
 
