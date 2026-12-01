@@ -73,7 +73,7 @@ namespace FloatLeaf
 
             modifiersButton.Click += delegate {
                 var menu = Dropdown(page, modifiersButton);
-                foreach (int mask in new[] { 0, 2, 1, 4, 3, 6, 5, 7 }) {
+                foreach (int mask in new[] { 0, 1, 2, 4 }) {
                     int value = mask;
                     string name = value == 0 ? ReaderText.Get("单键", "Single key") : HoldModifierName(value);
                     var item = MenuEntry(page, name, "HoldMods_" + value);

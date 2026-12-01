@@ -14,6 +14,8 @@ namespace FloatLeaf
     internal sealed class ReaderStore
     {
         private const int MaxBooks = 100;
+        private const int DefaultHoldKey = 0x58; // X
+        private const int DefaultHoldModifiers = 1; // Alt
         private readonly string settingsPath;
         private readonly List<Bookmark> books = new List<Bookmark>();
         private readonly HashSet<string> changedBooks = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -57,8 +59,8 @@ namespace FloatLeaf
             ChineseFontId = ReaderFonts.DefaultChineseId;
             EnglishFontId = ReaderFonts.DefaultEnglishId;
             Pinned = true;
-            HoldKey = 0x77; // F8
-            HoldModifiers = 6; // Ctrl + Shift
+            HoldKey = DefaultHoldKey;
+            HoldModifiers = DefaultHoldModifiers;
             WindowLeft = double.NaN;
             WindowTop = double.NaN;
             WindowWidth = 360;
@@ -108,6 +110,10 @@ namespace FloatLeaf
                     store.HoldKey = holdKey;
                 if (int.TryParse((string)root.Attribute("holdModifiers"), out holdModifiers) && holdModifiers >= 0 && holdModifiers <= 7)
                     store.HoldModifiers = holdModifiers;
+                if (store.HoldKey == 0x77 && store.HoldModifiers == 6) { // previous default: Ctrl+Shift+F8
+                    store.HoldKey = DefaultHoldKey;
+                    store.HoldModifiers = DefaultHoldModifiers;
+                }
                 store.WindowLeft = Number(root, "left", store.WindowLeft, -1000000, 1000000);
                 store.WindowTop = Number(root, "top", store.WindowTop, -1000000, 1000000);
                 store.WindowWidth = Number(root, "width", store.WindowWidth, 1, 100000);
