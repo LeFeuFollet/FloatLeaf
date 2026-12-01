@@ -17,7 +17,7 @@ using ShapePath = System.Windows.Shapes.Path;
 
 namespace FloatLeaf
 {
-    internal sealed class ReaderWindow : Window
+    internal sealed partial class ReaderWindow : Window
     {
         private readonly ReaderStore prefs;
         private readonly ExcerptStore excerpts = new ExcerptStore();
@@ -92,9 +92,10 @@ namespace FloatLeaf
             hoverTimer.Interval = TimeSpan.FromMilliseconds(110);
             hoverTimer.Tick += delegate { UpdateHover(); };
             SourceInitialized += OnSourceInitialized;
-            Loaded += delegate { RevealControls(); hoverTimer.Start(); };
+            Loaded += delegate { if (!HoldArmed) { RevealControls(); hoverTimer.Start(); } };
             Closing += delegate { closed = true; saveTimer.Stop(); hoverTimer.Stop(); excerptFeedback.Stop(); SaveState(); };
             Closed += delegate {
+                DisposeHoldReading();
                 if (source != null) {
                     if (hotKeyLabel != null) UnregisterHotKey(source.Handle, ToggleKey);
                     source.RemoveHook(WindowMessage);
@@ -364,7 +365,7 @@ namespace FloatLeaf
 
         private void ApplyAppearance()
         {
-            Topmost = prefs.Pinned;
+            Topmost = HoldArmed || prefs.Pinned;
             SetHint(pin, prefs.Pinned ? ReaderText.Get("已置顶，点击取消 (Ctrl+T)", "Turn off always on top (Ctrl+T)") :
                 ReaderText.Get("点击置顶 (Ctrl+T)", "Turn on always on top (Ctrl+T)"));
             AutomationProperties.SetItemStatus(pin, prefs.Pinned ? ReaderText.Get("已置顶", "Pinned") : ReaderText.Get("未置顶", "Unpinned"));
@@ -582,7 +583,7 @@ namespace FloatLeaf
 
         private void ShowPanel(string name)
         {
-            ClearNotice();
+            notice.Visibility = Visibility.Collapsed;
             List<ExcerptStore.BookGroup> notebook = null;
             if (name == "excerpts") {
                 try { notebook = excerpts.Read(); }
@@ -597,7 +598,8 @@ namespace FloatLeaf
             panelName = name;
             FrameworkElement panel;
             if (name == "settings") {
-                panel = ReaderPanels.Appearance(prefs, PreferencesChanged, ClosePanel, hotKeyLabel);
+                panel = ReaderPanels.Appearance(prefs, PreferencesChanged, ClosePanel, hotKeyLabel,
+                    ConfigureHoldReading, holdStatus);
             } else if (name == "excerpts") {
                 panel = ReaderPanels.Excerpts(notebook, bookPath, book != null, VisitExcerpt, ClosePanel);
             } else if (name == "search") {
@@ -664,6 +666,7 @@ namespace FloatLeaf
             welcome.Visibility = showPage && book == null ? Visibility.Visible : Visibility.Collapsed;
             overlay.Visibility = panelName != null && notice.Visibility != Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
             UpdateNavigation();
+            SyncHoldReading(showBook);
         }
 
         private void RememberPosition()
@@ -747,6 +750,7 @@ namespace FloatLeaf
 
         private void RevealControls()
         {
+            if (HoldArmed) return;
             showControlsUntil = DateTime.UtcNow.AddSeconds(2.5);
             SetChrome(false);
             Opacity = 1;
@@ -761,7 +765,7 @@ namespace FloatLeaf
 
         private void UpdateHover()
         {
-            if (!IsVisible || WindowState == WindowState.Minimized || source == null) return;
+            if (HoldArmed || !IsVisible || WindowState == WindowState.Minimized || source == null) return;
             NativePoint mouse;
             NativeRect rect;
             if (!GetCursorPos(out mouse) || !GetWindowRect(source.Handle, out rect)) return;
@@ -778,6 +782,8 @@ namespace FloatLeaf
         {
             source = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
             source.AddHook(WindowMessage);
+            holdInput = new HoldReadingInput(source.Handle,
+                delegate { return !closed && HoldArmed && IsReading(); }, ShowHeldPage, TurnHeldWheel);
             if (RegisterHotKey(source.Handle, ToggleKey, 0x4003, 0x52))
                 hotKeyLabel = "Ctrl+Alt+R";
             else if (RegisterHotKey(source.Handle, ToggleKey, 0x4003, 0x78))
@@ -785,12 +791,15 @@ namespace FloatLeaf
             else if (RegisterHotKey(source.Handle, ToggleKey, 0x4006, 0x78))
                 hotKeyLabel = "Ctrl+Shift+F9";
             UpdateDragHint();
+            SyncHoldReading(IsReading());
         }
 
         private IntPtr WindowMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
-            if (message == 0x0312 && wParam.ToInt32() == ToggleKey && !dialogOpen && IsEnabled && !ReaderColorPicker.IsActive) {
-                if (IsVisible && WindowState != WindowState.Minimized && Opacity > 0) Hide();
+            if (holdInput != null && holdInput.ProcessMessage(message, wParam, lParam)) handled = true;
+            else if (message == 0x0312 && wParam.ToInt32() == ToggleKey && !dialogOpen && IsEnabled && !ReaderColorPicker.IsActive) {
+                if (HoldArmed) OpenHoldSettings();
+                else if (IsVisible && WindowState != WindowState.Minimized && Opacity > 0) Hide();
                 else {
                     Show();
                     WindowState = WindowState.Normal;

@@ -30,6 +30,9 @@ namespace FloatLeaf
         public bool Paged { get; set; }
         public bool Pinned { get; set; }
         public bool HoverHide { get; set; }
+        public bool HoldReading { get; set; }
+        public int HoldKey { get; set; }
+        public int HoldModifiers { get; set; }
         public double WindowLeft { get; set; }
         public double WindowTop { get; set; }
         public double WindowWidth { get; set; }
@@ -54,6 +57,8 @@ namespace FloatLeaf
             ChineseFontId = ReaderFonts.DefaultChineseId;
             EnglishFontId = ReaderFonts.DefaultEnglishId;
             Pinned = true;
+            HoldKey = 0x77; // F8
+            HoldModifiers = 6; // Ctrl + Shift
             WindowLeft = double.NaN;
             WindowTop = double.NaN;
             WindowWidth = 360;
@@ -97,6 +102,12 @@ namespace FloatLeaf
                 store.Paged = Flag(root, "paged", store.Paged);
                 store.Pinned = Flag(root, "pinned", store.Pinned);
                 store.HoverHide = Flag(root, "hoverHide", store.HoverHide);
+                store.HoldReading = Flag(root, "holdReading", false);
+                int holdKey, holdModifiers;
+                if (int.TryParse((string)root.Attribute("holdKey"), out holdKey) && holdKey > 0 && holdKey < 255)
+                    store.HoldKey = holdKey;
+                if (int.TryParse((string)root.Attribute("holdModifiers"), out holdModifiers) && holdModifiers >= 0 && holdModifiers <= 7)
+                    store.HoldModifiers = holdModifiers;
                 store.WindowLeft = Number(root, "left", store.WindowLeft, -1000000, 1000000);
                 store.WindowTop = Number(root, "top", store.WindowTop, -1000000, 1000000);
                 store.WindowWidth = Number(root, "width", store.WindowWidth, 1, 100000);
@@ -236,7 +247,9 @@ namespace FloatLeaf
                 new XAttribute("language", English ? "en" : "zh"), new XAttribute("fontSize", FontSize),
                 new XAttribute("chineseFont", ChineseFontId), new XAttribute("englishFont", EnglishFontId), new XAttribute("paged", Paged),
                 new XAttribute("pinned", Pinned), new XAttribute("showFutureMatches", ShowFutureMatches),
-                new XAttribute("hoverHide", HoverHide), new XAttribute("width", WindowWidth), new XAttribute("height", WindowHeight));
+                new XAttribute("hoverHide", HoverHide), new XAttribute("holdReading", HoldReading),
+                new XAttribute("holdKey", HoldKey), new XAttribute("holdModifiers", HoldModifiers),
+                new XAttribute("width", WindowWidth), new XAttribute("height", WindowHeight));
             if (!double.IsNaN(WindowLeft)) root.SetAttributeValue("left", WindowLeft);
             if (!double.IsNaN(WindowTop)) root.SetAttributeValue("top", WindowTop);
             foreach (Bookmark book in merged.books)

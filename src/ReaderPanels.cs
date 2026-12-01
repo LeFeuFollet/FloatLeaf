@@ -15,7 +15,8 @@ namespace FloatLeaf
     {
         internal static readonly ResourceDictionary SharedStyles = (ResourceDictionary)XamlReader.Parse(Styles);
 
-        public static FrameworkElement Appearance(ReaderStore prefs, Action changed, Action close, string shortcut = null)
+        public static FrameworkElement Appearance(ReaderStore prefs, Action changed, Action close, string shortcut = null,
+            Func<bool, int, int, string> configureHold = null, string holdStatus = null)
         {
             DockPanel page = Page(ReaderText.Get("阅读设置", "Reading settings"), close);
             var settings = new StackPanel { Margin = new Thickness(18, 0, 18, 6) };
@@ -150,6 +151,7 @@ namespace FloatLeaf
             AddSwitch(settings, ReaderText.Get("移开鼠标时隐藏", "Hide when pointer leaves"), prefs.HoverHide, delegate(bool on) {
                 prefs.HoverHide = on; changed();
             });
+            if (configureHold != null) AddHoldSettings(settings, page, prefs, changed, configureHold, holdStatus);
             var shortcutLine = Label(shortcut == null ? ReaderText.Get("可通过任务栏最小化和恢复浮页", "Use the taskbar to minimize or restore FloatLeaf.")
                 : ReaderText.Get("隐藏 / 唤回小窗", "Hide / show window") + "     " + shortcut, 11, "PanelMuted");
             shortcutLine.Margin = new Thickness(0, 6, 0, 2);
